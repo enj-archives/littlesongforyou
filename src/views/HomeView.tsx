@@ -49,7 +49,7 @@ export function HomeView({
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
               <p className="text-xs font-medium tracking-wide text-[#5E5D59]">
-                A Revival Dedicated to My Child &amp; the Original SendTheSong
+                Inspired by SendTheSong, Dedicated to My Child Self
               </p>
               <h1 className="mt-4 font-editorial text-4xl font-semibold tracking-tight text-[#141413] sm:text-5xl leading-[1.1] [text-wrap:balance]">
                 Send a song with the words you meant to say.

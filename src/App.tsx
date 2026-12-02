@@ -284,7 +284,7 @@ export default function App() {
               LittleSongForYou
             </span>
             <p className="mt-1 text-xs text-[#5E5D59]">
-              Dedicated to my child and the original creator of SendTheSong.
+              Dedicated to my child self, inspired by SendTheSong.
             </p>
           </div>
 
