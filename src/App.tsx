@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { Dedication, NavTab } from './types';
-import { loadDedications, saveDedications } from './data/dedications';
-import { songPreviewSynth } from './utils/audioPreview';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Dedication, NavTab, SpotifyTrack } from './types';
+import {
+  loadDedications,
+  loadSongCatalog,
+  saveDedications,
+  saveSongCatalog,
+  upsertSongInCatalog,
+} from './data/dedications';
 import { Navbar } from './components/Navbar';
 import { DedicationModal } from './components/DedicationModal';
 import { HomeView } from './views/HomeView';
@@ -25,9 +30,23 @@ function parseHashTab(): NavTab {
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => parseHashTab());
   const [dedications, setDedications] = useState<Dedication[]>(() => loadDedications());
+  const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
+  const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
+  const [selectedDedication, setSelectedDedication] = useState<Dedication | null>(null);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [selectedDedication, setSelectedDedication] = useState<Dedication | null>(null);
+  const [durationSec, setDurationSec] = useState(30);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setPlayingId(null);
+    setElapsedSec(0);
+  }, []);
 
   const handleNavigate = useCallback((tab: NavTab) => {
     setActiveTab(tab);
@@ -44,65 +63,86 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const audio = new Audio();
+    audioRef.current = audio;
+
+    const onTimeUpdate = () => {
+      setElapsedSec(audio.currentTime || 0);
+    };
+    const onLoadedMetadata = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDurationSec(audio.duration);
+      }
+    };
+    const onEnded = () => {
+      setPlayingId(null);
+      setElapsedSec(0);
+    };
+    const onError = () => {
+      setPlayingId(null);
+      setElapsedSec(0);
+    };
+
+    audio.addEventListener('timeupdate', onTimeUpdate);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
+
     return () => {
-      songPreviewSynth.stop();
+      audio.pause();
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
     };
   }, []);
 
-  useEffect(() => {
-    if (!playingId) return;
-    const activeItem = dedications.find((d) => d.id === playingId);
-    if (!activeItem) return;
-
-    const timer = window.setInterval(() => {
-      setElapsedSec((prev) => {
-        if (prev + 1 >= activeItem.durationSec) {
-          songPreviewSynth.stop();
-          setPlayingId(null);
-          return 0;
-        }
-        return prev + 1;
-      });
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [playingId, dedications]);
-
   const handleTogglePlay = useCallback(
     (dedication: Dedication) => {
+      const audio = audioRef.current;
+      if (!audio || !dedication.previewUrl) return;
+
       if (playingId === dedication.id) {
-        songPreviewSynth.stop();
-        setPlayingId(null);
-        setElapsedSec(0);
+        stopAudio();
         return;
       }
 
-      songPreviewSynth.start(dedication.mood);
-      setPlayingId(dedication.id);
+      audio.src = dedication.previewUrl;
+      audio.currentTime = 0;
+      setDurationSec(30);
       setElapsedSec(0);
+      setPlayingId(dedication.id);
+      void audio.play().catch(() => {
+        setPlayingId(null);
+      });
+    },
+    [playingId, stopAudio]
+  );
 
+  const handleAddDedication = useCallback(
+    (newEntry: Dedication, track: SpotifyTrack) => {
       setDedications((prev) => {
-        const updated = prev.map((item) =>
-          item.id === dedication.id ? { ...item, plays: item.plays + 1 } : item
-        );
+        const updated = [newEntry, ...prev];
         saveDedications(updated);
         return updated;
       });
-
-      setSelectedDedication((prev) =>
-        prev && prev.id === dedication.id ? { ...prev, plays: prev.plays + 1 } : prev
-      );
+      setSongCatalog((prev) => {
+        const updated = upsertSongInCatalog(prev, track);
+        saveSongCatalog(updated);
+        return updated;
+      });
     },
-    [playingId]
+    []
   );
 
-  const handleAddDedication = useCallback((newEntry: Dedication) => {
-    setDedications((prev) => {
-      const updated = [newEntry, ...prev];
-      saveDedications(updated);
-      return updated;
-    });
-  }, []);
+  const handleReuseSong = useCallback(
+    (track: SpotifyTrack) => {
+      stopAudio();
+      setPreselectedTrack(track);
+      handleNavigate('submit');
+    },
+    [handleNavigate, stopAudio]
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F7] text-[#141413]">
@@ -112,8 +152,10 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             dedications={dedications}
+            sharedSongsCount={songCatalog.length}
             playingId={playingId}
             elapsedSec={elapsedSec}
+            durationSec={durationSec}
             onTogglePlay={handleTogglePlay}
             onOpenDetail={setSelectedDedication}
             onNavigate={handleNavigate}
@@ -125,6 +167,7 @@ export default function App() {
             dedications={dedications}
             playingId={playingId}
             elapsedSec={elapsedSec}
+            durationSec={durationSec}
             onTogglePlay={handleTogglePlay}
             onOpenDetail={setSelectedDedication}
             onNavigate={handleNavigate}
@@ -133,6 +176,9 @@ export default function App() {
 
         {activeTab === 'submit' && (
           <SubmitView
+            songCatalog={songCatalog}
+            preselectedTrack={preselectedTrack}
+            onClearPreselectedTrack={() => setPreselectedTrack(null)}
             onAddDedication={handleAddDedication}
             onNavigate={handleNavigate}
           />
@@ -191,8 +237,12 @@ export default function App() {
         elapsedSec={
           selectedDedication && playingId === selectedDedication.id ? elapsedSec : 0
         }
+        durationSec={
+          selectedDedication && playingId === selectedDedication.id ? durationSec : 30
+        }
         onClose={() => setSelectedDedication(null)}
         onTogglePlay={handleTogglePlay}
+        onReuseSong={handleReuseSong}
       />
     </div>
   );

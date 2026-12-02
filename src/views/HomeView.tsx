@@ -7,8 +7,10 @@ import { DedicationCard } from '../components/DedicationCard';
 
 interface HomeViewProps {
   dedications: Dedication[];
+  sharedSongsCount: number;
   playingId: string | null;
   elapsedSec: number;
+  durationSec: number;
   onTogglePlay: (dedication: Dedication) => void;
   onOpenDetail: (dedication: Dedication) => void;
   onNavigate: (tab: NavTab) => void;
@@ -16,8 +18,10 @@ interface HomeViewProps {
 
 export function HomeView({
   dedications,
+  sharedSongsCount,
   playingId,
   elapsedSec,
+  durationSec,
   onTogglePlay,
   onOpenDetail,
   onNavigate,
@@ -37,11 +41,6 @@ export function HomeView({
     return list.slice(0, 4);
   }, [dedications, quickQuery]);
 
-  const totalPlays = useMemo(
-    () => dedications.reduce((sum, item) => sum + item.plays, 0),
-    [dedications]
-  );
-
   return (
     <div>
       {/* Hero Split Section */}
@@ -56,9 +55,9 @@ export function HomeView({
                 Send a song with the words you meant to say.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4A4945]">
-                Pair a meaningful track with a personal note for someone you care about.
-                Rebuilt with React and modern edge infrastructure so musical memories stay
-                fast, quiet, and lasting.
+                Paste any Spotify song link—or pick from songs already shared here—to
+                create a personal dedication with a 30-second audio preview anyone can
+                listen to without logging in.
               </p>
             </div>
 
@@ -104,21 +103,21 @@ export function HomeView({
             </p>
           </div>
           <div className="py-5 pl-4 sm:px-6">
-            <p className="text-xs text-[#5E5D59]">Total Listens</p>
+            <p className="text-xs text-[#5E5D59]">Reusable Spotify Songs</p>
             <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
-              {totalPlays.toLocaleString()}
+              {sharedSongsCount}
             </p>
           </div>
           <div className="py-5 pr-4 sm:px-6">
-            <p className="text-xs text-[#5E5D59]">Note Formats</p>
+            <p className="text-xs text-[#5E5D59]">Audio Playback</p>
             <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
-              4 Tones
+              30s Preview
             </p>
           </div>
           <div className="py-5 pl-4 sm:pl-6">
-            <p className="text-xs text-[#5E5D59]">Target Host</p>
+            <p className="text-xs text-[#5E5D59]">Spotify Login Required</p>
             <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
-              pages.dev
+              None
             </p>
           </div>
         </div>
@@ -132,7 +131,7 @@ export function HomeView({
               Recent Musical Messages
             </h2>
             <p className="mt-1.5 text-sm text-[#5E5D59]">
-              Search by recipient name or listen to a recent dedication below.
+              Search by recipient name or listen to a 30-second song preview.
             </p>
           </div>
 
@@ -159,7 +158,27 @@ export function HomeView({
           </div>
         </div>
 
-        {visibleDedications.length === 0 ? (
+        {dedications.length === 0 ? (
+          <div className="mt-8 rounded-xl border border-[#E6E4DF] bg-white p-12 text-center">
+            <h3 className="font-editorial text-xl font-semibold text-[#141413]">
+              No song dedications yet
+            </h3>
+            <p className="mt-2 mx-auto max-w-md text-sm text-[#5E5D59]">
+              Paste any Spotify song link to add the first track and write a personal
+              musical message. Once added, anyone can search and reuse that song.
+            </p>
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={() => onNavigate('submit')}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#172E6E] cursor-pointer"
+              >
+                <span>Send the First Song</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : visibleDedications.length === 0 ? (
           <div className="mt-8 rounded-xl border border-[#E6E4DF] bg-white p-10 text-center">
             <p className="text-base font-medium text-[#141413]">
               No matching dedications found for &ldquo;{quickQuery}&rdquo;
@@ -192,6 +211,7 @@ export function HomeView({
                 dedication={dedication}
                 isPlaying={playingId === dedication.id}
                 elapsedSec={playingId === dedication.id ? elapsedSec : 0}
+                durationSec={playingId === dedication.id ? durationSec : 30}
                 onTogglePlay={onTogglePlay}
                 onOpenDetail={onOpenDetail}
               />
@@ -205,42 +225,42 @@ export function HomeView({
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
           <div className="max-w-2xl">
             <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
-              Built for Quiet Moments That Last
+              How Every Song Becomes Reusable
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-              Everything needed to dedicate a song in under a minute, hosted cleanly as a
-              static React edge application.
+              No Spotify login or API keys needed—every track added grows the shared song
+              library.
             </p>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
             <div className="border-t border-[#E6E4DF] pt-5">
               <h3 className="text-base font-semibold text-[#141413]">
-                01. Choose a Meaningful Track
+                01. Paste a Spotify Track Link
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Attach the song title, artist, and visual mood that captures the memory you
-                want the recipient to hear first.
+                Copy any song link from Spotify. LittleSongForYou automatically reads the
+                song title, artist, album art, and 30-second MP3 preview.
               </p>
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
               <h3 className="text-base font-semibold text-[#141413]">
-                02. Write Your Dedication
+                02. Listen Without Logging In
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Compose an honest letter up to 280 characters, choose a card paper tone, and
-                preview the layout before publishing.
+                Visitors and recipients can press Play right on any dedication card to
+                hear the 30-second preview immediately—even without a Spotify account.
               </p>
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
               <h3 className="text-base font-semibold text-[#141413]">
-                03. Deploy Globally on pages.dev
+                03. Search &amp; Reuse Shared Songs
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Compiled with Vite into a zero-server static bundle ready for Cloudflare
-                Pages, with optional D1 storage when you scale.
+                Every Spotify song used in a dedication is saved to the searchable song
+                catalog so future senders can find it by name and dedicate it too.
               </p>
             </div>
           </div>

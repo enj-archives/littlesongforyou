@@ -1,20 +1,17 @@
-import { FormEvent, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import { CardTone, Dedication, MoodCategory, NavTab } from '../types';
-import { COVER_IMAGES } from '../data/dedications';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Link2, Loader2, Pause, Play, Search, X } from 'lucide-react';
+import { CardTone, Dedication, NavTab, SpotifyTrack } from '../types';
+import { extractSpotifyTrackId } from '../data/dedications';
+import { ArtworkImage } from '../components/ArtworkImage';
 import { DedicationCard } from '../components/DedicationCard';
 
 interface SubmitViewProps {
-  onAddDedication: (dedication: Dedication) => void;
+  songCatalog: SpotifyTrack[];
+  preselectedTrack: SpotifyTrack | null;
+  onClearPreselectedTrack: () => void;
+  onAddDedication: (dedication: Dedication, track: SpotifyTrack) => void;
   onNavigate: (tab: NavTab) => void;
 }
-
-const COVER_OPTIONS = [
-  { id: 'goldenHour', label: 'Afternoon Guitar', src: COVER_IMAGES.goldenHour },
-  { id: 'midnightEcho', label: 'Twilight Lake', src: COVER_IMAGES.midnightEcho },
-  { id: 'cityRain', label: 'Night Rain', src: COVER_IMAGES.cityRain },
-  { id: 'paperBoats', label: 'Paper Boat', src: COVER_IMAGES.paperBoats },
-];
 
 const TONE_OPTIONS: { id: CardTone; label: string }[] = [
   { id: 'ivory', label: 'Ivory Paper' },
@@ -23,83 +20,189 @@ const TONE_OPTIONS: { id: CardTone; label: string }[] = [
   { id: 'obsidian', label: 'Night Vinyl' },
 ];
 
-const MOOD_OPTIONS: MoodCategory[] = ['Hopeful', 'Nostalgic', 'Grateful', 'Celebration'];
+export function SubmitView({
+  songCatalog,
+  preselectedTrack,
+  onClearPreselectedTrack,
+  onAddDedication,
+  onNavigate,
+}: SubmitViewProps) {
+  const [spotifyLinkInput, setSpotifyLinkInput] = useState('');
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkError, setLinkError] = useState('');
 
-export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [selectedTrack, setSelectedTrack] = useState<SpotifyTrack | null>(preselectedTrack);
+  const [previewPlayingUrl, setPreviewPlayingUrl] = useState<string | null>(null);
+  const [previewAudio, setPreviewAudio] = useState<HTMLAudioElement | null>(null);
+
   const [recipient, setRecipient] = useState('');
   const [sender, setSender] = useState('');
-  const [songTitle, setSongTitle] = useState('');
-  const [artist, setArtist] = useState('');
-  const [mood, setMood] = useState<MoodCategory>('Hopeful');
   const [tone, setTone] = useState<CardTone>('ivory');
-  const [coverImage, setCoverImage] = useState(COVER_OPTIONS[0].src);
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (preselectedTrack) {
+      setSelectedTrack(preselectedTrack);
+      onClearPreselectedTrack();
+    }
+  }, [preselectedTrack, onClearPreselectedTrack]);
+
+  useEffect(() => {
+    return () => {
+      if (previewAudio) {
+        previewAudio.pause();
+      }
+    };
+  }, [previewAudio]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    if (!q) return songCatalog;
+    return songCatalog.filter(
+      (track) =>
+        track.title.toLowerCase().includes(q) ||
+        track.artist.toLowerCase().includes(q)
+    );
+  }, [songCatalog, catalogQuery]);
+
+  const toggleSamplePreview = (url: string) => {
+    if (!url) return;
+    if (previewPlayingUrl === url && previewAudio) {
+      previewAudio.pause();
+      setPreviewPlayingUrl(null);
+      return;
+    }
+    if (previewAudio) {
+      previewAudio.pause();
+    }
+    const audio = new Audio(url);
+    audio.onended = () => setPreviewPlayingUrl(null);
+    audio.onerror = () => setPreviewPlayingUrl(null);
+    void audio.play();
+    setPreviewAudio(audio);
+    setPreviewPlayingUrl(url);
+  };
+
+  const handleLoadSpotifyLink = async () => {
+    setLinkError('');
+    const trackId = extractSpotifyTrackId(spotifyLinkInput);
+    if (!trackId) {
+      setLinkError(
+        'Paste a valid Spotify track link (for example: https://open.spotify.com/track/...).'
+      );
+      return;
+    }
+
+    setLinkLoading(true);
+    try {
+      const canonical = `https://open.spotify.com/track/${trackId}`;
+      const res = await fetch(`/api/spotify-oembed?url=${encodeURIComponent(canonical)}`);
+      const data = (await res.json()) as {
+        id?: string;
+        title?: string;
+        artist?: string;
+        coverImage?: string;
+        previewUrl?: string;
+        spotifyUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || data.error) {
+        setLinkError(data.error || 'Could not load that Spotify track.');
+        return;
+      }
+
+      const loaded: SpotifyTrack = {
+        id: data.id || trackId,
+        title: data.title || 'Spotify Track',
+        artist: data.artist || 'Spotify Artist',
+        coverImage: data.coverImage || '',
+        previewUrl: data.previewUrl || '',
+        spotifyUrl: data.spotifyUrl || canonical,
+      };
+      setSelectedTrack(loaded);
+      setSpotifyLinkInput('');
+    } catch {
+      setLinkError('Unable to reach Spotify right now. Please check the link and retry.');
+    } finally {
+      setLinkLoading(false);
+    }
+  };
 
   const previewDedication: Dedication = {
     id: 'preview-draft',
     recipient: recipient.trim() || 'Someone Special',
     sender: sender.trim() || 'Anonymous',
-    songTitle: songTitle.trim() || 'Your Chosen Track',
-    artist: artist.trim() || 'Artist Name',
+    spotifyTrackId: selectedTrack?.id || '',
+    spotifyUrl: selectedTrack?.spotifyUrl || '',
+    previewUrl: selectedTrack?.previewUrl || '',
+    songTitle: selectedTrack?.title || 'Select a Spotify Song',
+    artist: selectedTrack?.artist || 'Paste a link or pick a shared song',
+    coverImage: selectedTrack?.coverImage || '',
     message:
       message.trim() ||
-      'Write the words you wish they could hear right as the chorus starts playing.',
-    durationSec: 218,
-    mood,
+      'Write the words you wish they could hear right as this track starts playing.',
     tone,
-    coverImage,
     createdAtLabel: 'Just now',
     createdAtMs: Date.now(),
-    plays: 1,
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!recipient.trim() || !songTitle.trim() || !artist.trim() || !message.trim()) {
-      setErrorMsg('Please fill in the recipient, song title, artist, and your message.');
+    if (!selectedTrack) {
+      setErrorMsg('Please load a Spotify track link or select a previously shared song.');
       return;
+    }
+    if (!recipient.trim() || !message.trim()) {
+      setErrorMsg('Please enter the recipient name and your dedication message.');
+      return;
+    }
+
+    if (previewAudio) {
+      previewAudio.pause();
+      setPreviewPlayingUrl(null);
     }
 
     const newEntry: Dedication = {
       id: `ded-${Date.now()}`,
       recipient: recipient.trim(),
       sender: sender.trim() || 'Anonymous',
-      songTitle: songTitle.trim(),
-      artist: artist.trim(),
+      spotifyTrackId: selectedTrack.id,
+      spotifyUrl: selectedTrack.spotifyUrl,
+      previewUrl: selectedTrack.previewUrl,
+      songTitle: selectedTrack.title,
+      artist: selectedTrack.artist,
+      coverImage: selectedTrack.coverImage,
       message: message.trim(),
-      durationSec: 195 + Math.floor(Math.random() * 90),
-      mood,
       tone,
-      coverImage,
       createdAtLabel: 'Just now',
       createdAtMs: Date.now(),
-      plays: 1,
     };
 
-    onAddDedication(newEntry);
+    onAddDedication(newEntry, selectedTrack);
     setSubmittedTitle(newEntry.recipient);
     setErrorMsg('');
     setRecipient('');
     setSender('');
-    setSongTitle('');
-    setArtist('');
     setMessage('');
+    setSelectedTrack(null);
   };
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="border-b border-[#E6E4DF] pb-8">
         <p className="text-xs font-medium text-[#5E5D59]">
-          Composer Placeholder · Live Local Submission
+          Spotify Link &amp; Shared Song Catalog · No Login Needed
         </p>
         <h1 className="mt-2 font-editorial text-3xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
           Send a Musical Message
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5D59]">
-          Compose a dedication card and preview how it will appear in the archive. Later,
-          this form can post directly to a Cloudflare Pages Function backed by D1.
+          Paste any Spotify track link to load its 30-second audio preview, or search
+          songs already added by previous senders.
         </p>
       </div>
 
@@ -112,10 +215,11 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
             <div>
               <p className="text-sm font-semibold text-[#14532D]">
-                Dedication for {submittedTitle} published to your archive.
+                Dedication for {submittedTitle} published.
               </p>
               <p className="mt-0.5 text-xs text-[#166534]">
-                It is now visible on the Home dashboard and searchable in Browse.
+                Its Spotify track is also saved in the shared catalog so others can search
+                and reuse it.
               </p>
             </div>
           </div>
@@ -130,8 +234,8 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
       )}
 
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
-        {/* Left: Composer Form */}
-        <form onSubmit={handleSubmit} className="space-y-5 lg:col-span-7">
+        {/* Left: Spotify Picker + Composer Form */}
+        <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-7">
           {errorMsg && (
             <div
               role="alert"
@@ -141,6 +245,215 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
             </div>
           )}
 
+          {/* Step 1: Pick a Spotify Song */}
+          <div className="rounded-xl border border-[#E6E4DF] bg-white p-5 space-y-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#141413]">
+                1. Choose Your Spotify Song *
+              </span>
+              {selectedTrack && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (previewAudio) {
+                      previewAudio.pause();
+                      setPreviewPlayingUrl(null);
+                    }
+                    setSelectedTrack(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#5E5D59] hover:text-[#141413] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Change Song</span>
+                </button>
+              )}
+            </div>
+
+            {selectedTrack ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3.5 rounded-lg border border-[#E6E4DF] bg-[#FAF9F7] p-3">
+                  <ArtworkImage
+                    src={selectedTrack.coverImage}
+                    alt={`${selectedTrack.title} album cover`}
+                    className="h-12 w-12 shrink-0 rounded-md object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#141413]">
+                      {selectedTrack.title}
+                    </p>
+                    <p className="truncate text-xs text-[#5E5D59]">
+                      {selectedTrack.artist}
+                      {selectedTrack.previewUrl ? ' · 30s preview ready' : ''}
+                    </p>
+                  </div>
+                  {selectedTrack.previewUrl && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSamplePreview(selectedTrack.previewUrl)}
+                      aria-label={
+                        previewPlayingUrl === selectedTrack.previewUrl
+                          ? 'Pause preview'
+                          : 'Test 30s preview'
+                      }
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#141413] text-white hover:bg-[#2B2B28] cursor-pointer"
+                    >
+                      {previewPlayingUrl === selectedTrack.previewUrl ? (
+                        <Pause className="h-3.5 w-3.5" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 translate-x-[1px]" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Paste Spotify Link */}
+                <div>
+                  <label
+                    htmlFor="spotify-link-input"
+                    className="block text-xs font-medium text-[#5E5D59]"
+                  >
+                    Paste a Spotify song link (from Spotify &rarr; Share &rarr; Copy Song Link)
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <div className="relative flex-1">
+                      <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A7872]" />
+                      <input
+                        id="spotify-link-input"
+                        type="url"
+                        value={spotifyLinkInput}
+                        onChange={(e) => setSpotifyLinkInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleLoadSpotifyLink();
+                          }
+                        }}
+                        placeholder="https://open.spotify.com/track/..."
+                        className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2.5 pl-9 pr-3 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleLoadSpotifyLink()}
+                      disabled={linkLoading}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2B2B28] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {linkLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Load Song</span>
+                    </button>
+                  </div>
+                  {linkError && (
+                    <p className="mt-1.5 text-xs font-medium text-[#991B1B]">{linkError}</p>
+                  )}
+                </div>
+
+                {/* Search Previously Used Spotify Songs */}
+                <div className="border-t border-[#EEECE7] pt-4">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="shared-catalog-search"
+                      className="block text-xs font-medium text-[#5E5D59]"
+                    >
+                      Or search Spotify songs already shared here
+                    </label>
+                    <span className="font-mono text-[11px] tabular-nums text-[#5E5D59]">
+                      {songCatalog.length} saved
+                    </span>
+                  </div>
+
+                  {songCatalog.length === 0 ? (
+                    <p className="mt-2 rounded-lg border border-[#EEECE7] bg-[#FAF9F7] px-3 py-2.5 text-xs text-[#5E5D59]">
+                      No shared songs yet. Paste a Spotify track link above—once you
+                      publish, that song becomes searchable here for everyone else.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="relative mt-2">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A7872]" />
+                        <input
+                          id="shared-catalog-search"
+                          type="search"
+                          value={catalogQuery}
+                          onChange={(e) => setCatalogQuery(e.target.value)}
+                          placeholder="Search shared songs by title or artist..."
+                          className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2 pl-9 pr-3 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
+                        />
+                      </div>
+
+                      {filteredCatalog.length === 0 ? (
+                        <p className="mt-2 text-xs text-[#5E5D59]">
+                          No shared songs match &ldquo;{catalogQuery}&rdquo;. You can
+                          paste its Spotify link above to add it!
+                        </p>
+                      ) : (
+                        <ul className="mt-2.5 max-h-56 divide-y divide-[#EEECE7] overflow-y-auto rounded-lg border border-[#E6E4DF]">
+                          {filteredCatalog.map((track) => (
+                            <li
+                              key={track.id}
+                              className="flex items-center justify-between gap-3 p-2.5 hover:bg-[#FAF9F7]"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <ArtworkImage
+                                  src={track.coverImage}
+                                  alt={`${track.title} cover`}
+                                  className="h-10 w-10 shrink-0 rounded object-cover"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-[#141413]">
+                                    {track.title}
+                                  </p>
+                                  <p className="truncate text-xs text-[#5E5D59]">
+                                    {track.artist}
+                                    {track.usedCount && track.usedCount > 1
+                                      ? ` · Used ${track.usedCount} times`
+                                      : ''}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                {track.previewUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSamplePreview(track.previewUrl)}
+                                    aria-label={`Preview ${track.title}`}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DCD9D0] bg-white text-[#141413] hover:bg-[#F3F1EC] cursor-pointer"
+                                  >
+                                    {previewPlayingUrl === track.previewUrl ? (
+                                      <Pause className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Play className="h-3.5 w-3.5 translate-x-[1px]" />
+                                    )}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (previewAudio) {
+                                      previewAudio.pause();
+                                      setPreviewPlayingUrl(null);
+                                    }
+                                    setSelectedTrack(track);
+                                  }}
+                                  className="rounded-md bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172E6E] whitespace-nowrap cursor-pointer"
+                                >
+                                  Use Song
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Step 2: Dedication Note Details */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -179,44 +492,6 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="song-input"
-                className="block text-xs font-semibold text-[#141413]"
-              >
-                Song Title *
-              </label>
-              <input
-                id="song-input"
-                type="text"
-                value={songTitle}
-                onChange={(e) => setSongTitle(e.target.value)}
-                maxLength={80}
-                placeholder="e.g. Vienna"
-                className="mt-1.5 w-full rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2.5 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="artist-input"
-                className="block text-xs font-semibold text-[#141413]"
-              >
-                Artist *
-              </label>
-              <input
-                id="artist-input"
-                type="text"
-                value={artist}
-                onChange={(e) => setArtist(e.target.value)}
-                maxLength={80}
-                placeholder="e.g. Billy Joel"
-                className="mt-1.5 w-full rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2.5 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
-              />
-            </div>
-          </div>
-
           <div>
             <div className="flex items-center justify-between">
               <label
@@ -240,75 +515,23 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div>
-              <span className="block text-xs font-semibold text-[#141413]">Mood</span>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {MOOD_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setMood(option)}
-                    className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                      mood === option
-                        ? 'border-[#1E3A8A] bg-[#EEF2FF] text-[#1E3A8A]'
-                        : 'border-[#DCD9D0] bg-white text-[#5E5D59] hover:text-[#141413]'
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#141413]">
-                Card Paper Tone
-              </span>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {TONE_OPTIONS.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setTone(option.id)}
-                    className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                      tone === option.id
-                        ? 'border-[#1E3A8A] bg-[#EEF2FF] text-[#1E3A8A]'
-                        : 'border-[#DCD9D0] bg-white text-[#5E5D59] hover:text-[#141413]'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           <div>
             <span className="block text-xs font-semibold text-[#141413]">
-              Cover Sleeve Artwork
+              Card Paper Tone
             </span>
-            <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {COVER_OPTIONS.map((cover) => (
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {TONE_OPTIONS.map((option) => (
                 <button
-                  key={cover.id}
+                  key={option.id}
                   type="button"
-                  onClick={() => setCoverImage(cover.src)}
-                  className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-colors cursor-pointer ${
-                    coverImage === cover.src
-                      ? 'border-[#1E3A8A] bg-[#EEF2FF]'
-                      : 'border-[#DCD9D0] bg-white hover:border-[#B6B2A8]'
+                  onClick={() => setTone(option.id)}
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    tone === option.id
+                      ? 'border-[#1E3A8A] bg-[#EEF2FF] text-[#1E3A8A]'
+                      : 'border-[#DCD9D0] bg-white text-[#5E5D59] hover:text-[#141413]'
                   }`}
                 >
-                  <img
-                    src={cover.src}
-                    alt={cover.label}
-                    referrerPolicy="no-referrer"
-                    className="h-14 w-full rounded object-cover"
-                  />
-                  <span className="text-[11px] font-medium text-[#141413]">
-                    {cover.label}
-                  </span>
+                  {option.label}
                 </button>
               ))}
             </div>
@@ -334,6 +557,7 @@ export function SubmitView({ onAddDedication, onNavigate }: SubmitViewProps) {
               dedication={previewDedication}
               isPlaying={false}
               elapsedSec={0}
+              durationSec={30}
               onTogglePlay={() => {}}
               onOpenDetail={() => {}}
             />

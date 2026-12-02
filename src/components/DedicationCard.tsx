@@ -1,12 +1,14 @@
-import { Pause, Play } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, Pause, Play, X } from 'lucide-react';
 import { CardTone, Dedication } from '../types';
-import { formatDuration } from '../data/dedications';
+import { formatSeconds } from '../data/dedications';
 import { ArtworkImage } from './ArtworkImage';
 
 interface DedicationCardProps {
   dedication: Dedication;
   isPlaying: boolean;
   elapsedSec: number;
+  durationSec: number;
   onTogglePlay: (dedication: Dedication) => void;
   onOpenDetail: (dedication: Dedication) => void;
 }
@@ -70,13 +72,26 @@ export function DedicationCard({
   dedication,
   isPlaying,
   elapsedSec,
+  durationSec,
   onTogglePlay,
   onOpenDetail,
 }: DedicationCardProps) {
+  const [fallbackEmbedOpen, setFallbackEmbedOpen] = useState(false);
   const styles = TONE_STYLES[dedication.tone];
+
+  const hasMp3Preview = Boolean(dedication.previewUrl);
+  const effectiveDuration = durationSec > 0 ? durationSec : 30;
   const progressPct = isPlaying
-    ? Math.min(100, (elapsedSec / Math.max(1, dedication.durationSec)) * 100)
+    ? Math.min(100, (elapsedSec / effectiveDuration) * 100)
     : 0;
+
+  const handlePlayClick = () => {
+    if (hasMp3Preview) {
+      onTogglePlay(dedication);
+    } else if (dedication.spotifyTrackId) {
+      setFallbackEmbedOpen(true);
+    }
+  };
 
   return (
     <article
@@ -86,13 +101,22 @@ export function DedicationCard({
         {/* Quiet 1-line unboxed metadata */}
         <div className={`flex items-center justify-between gap-3 text-xs ${styles.muted}`}>
           <div className="flex items-center gap-2 truncate">
-            <span>{dedication.mood}</span>
+            <span>{hasMp3Preview ? '30s Preview' : 'Spotify'}</span>
             <span aria-hidden="true">·</span>
             <span>{dedication.createdAtLabel}</span>
           </div>
-          <span className="font-mono tabular-nums shrink-0">
-            {dedication.plays} plays
-          </span>
+          {dedication.spotifyUrl && (
+            <a
+              href={dedication.spotifyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${dedication.songTitle} on Spotify`}
+              className={`inline-flex items-center gap-1 shrink-0 hover:underline ${styles.muted}`}
+            >
+              <span>Spotify</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </div>
 
         {/* Recipient & Dedication Message */}
@@ -112,55 +136,89 @@ export function DedicationCard({
         </button>
       </div>
 
-      {/* Song Track Strip separated by hairline divider (no nested card) */}
+      {/* Track Strip separated by hairline divider */}
       <div className={`mt-6 border-t pt-4 ${styles.divider}`}>
-        <div className="flex items-center gap-3.5">
-          <ArtworkImage
-            src={dedication.coverImage}
-            alt={`${dedication.songTitle} by ${dedication.artist} cover artwork`}
-            className="h-12 w-12 shrink-0 rounded-lg object-cover"
-          />
-
-          <div className="min-w-0 flex-1">
-            <p className={`truncate text-sm font-semibold ${styles.heading}`}>
-              {dedication.songTitle}
-            </p>
-            <p className={`truncate text-xs ${styles.muted}`}>
-              {dedication.artist} · From {dedication.sender}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onTogglePlay(dedication)}
-            aria-label={
-              isPlaying
-                ? `Pause ${dedication.songTitle}`
-                : `Play preview of ${dedication.songTitle}`
-            }
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${styles.playBtn}`}
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4" />
-            ) : (
-              <Play className="h-4 w-4 translate-x-[1px]" />
-            )}
-          </button>
-        </div>
-
-        {/* Interactive Playback Progress Bar */}
-        <div className="mt-3 flex items-center gap-3">
-          <div className={`h-1 flex-1 overflow-hidden rounded-full ${styles.progressTrack}`}>
-            <div
-              className={`h-full transition-all duration-300 ${styles.progressFill}`}
-              style={{ width: `${progressPct}%` }}
+        {fallbackEmbedOpen && dedication.spotifyTrackId ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className={`truncate ${styles.muted}`}>
+                From {dedication.sender}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFallbackEmbedOpen(false)}
+                className={`inline-flex items-center gap-1 font-medium hover:underline cursor-pointer ${styles.muted}`}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Hide</span>
+              </button>
+            </div>
+            <iframe
+              title={`${dedication.songTitle} on Spotify`}
+              src={`https://open.spotify.com/embed/track/${dedication.spotifyTrackId}?utm_source=generator`}
+              width="100%"
+              height="80"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              className="rounded-lg border-0"
             />
           </div>
-          <span className={`font-mono text-[11px] tabular-nums ${styles.muted}`}>
-            {isPlaying ? formatDuration(elapsedSec) : '00:00'} /{' '}
-            {formatDuration(dedication.durationSec)}
-          </span>
-        </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3.5">
+              <ArtworkImage
+                src={dedication.coverImage}
+                alt={`${dedication.songTitle} cover artwork`}
+                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+              />
+
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-semibold ${styles.heading}`}>
+                  {dedication.songTitle}
+                </p>
+                <p className={`truncate text-xs ${styles.muted}`}>
+                  {dedication.artist} · From {dedication.sender}
+                </p>
+              </div>
+
+              {(hasMp3Preview || dedication.spotifyTrackId) && (
+                <button
+                  type="button"
+                  onClick={handlePlayClick}
+                  aria-label={
+                    isPlaying
+                      ? `Pause ${dedication.songTitle}`
+                      : `Play 30-second preview of ${dedication.songTitle}`
+                  }
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${styles.playBtn}`}
+                >
+                  {isPlaying ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4 translate-x-[1px]" />
+                  )}
+                </button>
+              )}
+            </div>
+
+            {hasMp3Preview && (
+              <div className="mt-3 flex items-center gap-3">
+                <div
+                  className={`h-1 flex-1 overflow-hidden rounded-full ${styles.progressTrack}`}
+                >
+                  <div
+                    className={`h-full transition-all duration-200 ${styles.progressFill}`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <span className={`font-mono text-[11px] tabular-nums ${styles.muted}`}>
+                  {isPlaying ? formatSeconds(elapsedSec) : '00:00'} /{' '}
+                  {formatSeconds(effectiveDuration)}
+                </span>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </article>
   );

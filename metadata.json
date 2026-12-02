@@ -2,5 +2,7 @@
   "name": "SendTheSong",
   "description": "Personalized musical messages and song dedications for friends and family, built with React for Cloudflare Pages.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

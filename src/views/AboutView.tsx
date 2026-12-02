@@ -8,27 +8,27 @@ interface AboutViewProps {
 
 const DEPLOY_STEPS = [
   {
-    step: '01. Prepare Your React & Vite Repository',
+    step: '01. Build & Push to GitHub',
     summary:
-      'Ensure your project builds into a static dist folder using Vite, then push your codebase to a GitHub or GitLab repository.',
+      'Commit your React code, .npmrc, wrangler.toml, and functions/ folder to GitHub. No Spotify Premium or Spotify Developer API keys are required.',
     command: 'npm run build',
   },
   {
-    step: '02. Connect to Cloudflare Pages',
+    step: '02. Automatic 30s Spotify Previews on pages.dev',
     summary:
-      'Open the Cloudflare Dashboard, go to Workers & Pages -> Create -> Pages -> Connect to Git, and select your repository.',
-    command: 'Framework preset: Vite | Build command: npm run build | Output: dist',
+      'The included /functions/api/spotify-oembed.ts route runs serverless on Cloudflare Pages to fetch track title, artist, album art, and 30-second MP3 previews directly from Spotify links.',
+    command: 'functions/api/spotify-oembed.ts',
   },
   {
     step: '03. Optional Direct CLI Deploy via Wrangler',
     summary:
-      'If you prefer deploying straight from your terminal without Git integration, authenticate Wrangler and publish your dist directory.',
+      'If deploying from your terminal instead of GitHub auto-deploy, build first and deploy dist together with the /functions folder.',
     command: 'npx wrangler pages deploy dist --project-name=littlesongforyou',
   },
   {
-    step: '04. Add Persistence with Pages Functions & D1',
+    step: '04. Add Global Database Persistence with D1',
     summary:
-      'Once your static pages.dev site is live, add a /functions/api/dedications.ts route bound to Cloudflare D1 so anyone can save and search dedications globally.',
+      'When you are ready for visitors on different devices to share the same dedications and reusable song catalog, create a Cloudflare D1 database and bind it to /functions/api/dedications.ts.',
     command: 'npx wrangler d1 create littlesongforyou-db',
   },
 ];
@@ -48,10 +48,9 @@ export function AboutView({ onNavigate }: AboutViewProps) {
 
   return (
     <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      {/* Tribute & Dedication Story */}
       <div className="border-b border-[#E6E4DF] pb-10">
         <p className="text-xs font-medium text-[#5E5D59]">
-          About This Revival · Tribute &amp; Architecture
+          About LittleSongForYou · Tribute &amp; Architecture
         </p>
         <h1 className="mt-2 font-editorial text-3xl font-semibold tracking-tight text-[#141413] sm:text-4xl [text-wrap:balance]">
           Built for My Child, and in Gratitude to the Original SendTheSong
@@ -64,9 +63,10 @@ export function AboutView({ onNavigate }: AboutViewProps) {
             a real gap.
           </p>
           <p>
-            This project rebuilds that spirit from the ground up in React and Tailwind CSS,
-            dedicated to my child and to the original creator who showed how simple
-            software can carry deep human warmth.
+            LittleSongForYou rebuilds that spirit from the ground up with React, Spotify
+            track links with 30-second audio previews (playable without logging in), and a
+            community-built reusable song catalog hosted on Cloudflare Pages—dedicated to
+            my child and to the original creator.
           </p>
         </div>
 
@@ -76,27 +76,27 @@ export function AboutView({ onNavigate }: AboutViewProps) {
             onClick={() => onNavigate('submit')}
             className="rounded-lg bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#172E6E] transition-colors cursor-pointer"
           >
-            Write the First Note
+            Send a Song
           </button>
           <button
             type="button"
             onClick={() => onNavigate('browse')}
             className="rounded-lg border border-[#DCD9D0] bg-white px-4 py-2.5 text-xs font-medium text-[#141413] hover:bg-[#F3F1EC] transition-colors cursor-pointer"
           >
-            Explore Archive
+            Browse Archive
           </button>
         </div>
       </div>
 
-      {/* Cloudflare Pages (pages.dev) Deployment Blueprint */}
       <div className="pt-10">
         <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413]">
-          Deploying This Site to Cloudflare Pages (pages.dev)
+          Cloudflare Pages (pages.dev) Setup
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-          This application uses client-side state routing (no server-side redirects needed),
-          so it runs seamlessly as a static edge deployment on your{' '}
-          <span className="font-mono text-[#141413]">*.pages.dev</span> subdomain.
+          Zero Spotify Developer keys or Premium accounts needed—Cloudflare Pages serves
+          both your React app and{' '}
+          <span className="font-mono text-[#141413]">/functions/api/spotify-oembed</span>{' '}
+          automatically.
         </p>
 
         <div className="mt-8 space-y-6">
