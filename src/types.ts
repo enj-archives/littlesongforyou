@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'browse' | 'submit' | 'about';
+export type NavTab = 'home' | 'browse' | 'submit' | 'history' | 'about' | 'song';
 
 export type CardTone = 'ivory' | 'mist' | 'linen' | 'obsidian';
 

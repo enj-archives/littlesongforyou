@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dedication, NavTab, SpotifyTrack } from './types';
 import {
   loadDedications,
@@ -14,25 +14,42 @@ import {
 } from './data/dedications';
 import { Navbar } from './components/Navbar';
 import { DedicationModal } from './components/DedicationModal';
+import { FeedbackModal } from './components/FeedbackModal';
 import { HomeView } from './views/HomeView';
 import { BrowseView } from './views/BrowseView';
 import { SubmitView } from './views/SubmitView';
+import { HistoryView } from './views/HistoryView';
 import { AboutView } from './views/AboutView';
+import { SingleDedicationView } from './views/SingleDedicationView';
 
-function parseHashTab(): NavTab {
-  const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (hash === 'browse' || hash === 'submit' || hash === 'about' || hash === 'home') {
-    return hash;
+function parseHashState(): { tab: NavTab; songId: string | null } {
+  const raw = window.location.hash.replace('#', '').trim();
+  const lower = raw.toLowerCase();
+  if (lower.startsWith('song/')) {
+    const id = raw.slice(5).trim();
+    if (id) return { tab: 'song', songId: id };
   }
-  return 'home';
+  if (
+    lower === 'browse' ||
+    lower === 'submit' ||
+    lower === 'history' ||
+    lower === 'about' ||
+    lower === 'home'
+  ) {
+    return { tab: lower, songId: null };
+  }
+  return { tab: 'home', songId: null };
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>(() => parseHashTab());
+  const [routeState, setRouteState] = useState<{ tab: NavTab; songId: string | null }>(
+    () => parseHashState()
+  );
   const [dedications, setDedications] = useState<Dedication[]>(() => loadDedications());
   const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
   const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
   const [selectedDedication, setSelectedDedication] = useState<Dedication | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -49,17 +66,49 @@ export default function App() {
   }, []);
 
   const handleNavigate = useCallback((tab: NavTab) => {
-    setActiveTab(tab);
+    setRouteState({ tab, songId: null });
     window.location.hash = tab;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
     const onHashChange = () => {
-      setActiveTab(parseHashTab());
+      setRouteState(parseHashState());
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Load shared dedications and song catalog from backend/D1 when configured
+  useEffect(() => {
+    let active = true;
+    fetch('/api/dedications')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            configured?: boolean;
+            dedications?: Dedication[];
+            songs?: SpotifyTrack[];
+          } | null
+        ) => {
+          if (!active || !data || !data.configured) return;
+          if (Array.isArray(data.dedications)) {
+            setDedications(data.dedications);
+            saveDedications(data.dedications);
+          }
+          if (Array.isArray(data.songs)) {
+            setSongCatalog(data.songs);
+            saveSongCatalog(data.songs);
+          }
+        }
+      )
+      .catch(() => {
+        // Keep localStorage state when offline or static-only
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -131,6 +180,14 @@ export default function App() {
         saveSongCatalog(updated);
         return updated;
       });
+
+      void fetch('/api/dedications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newEntry),
+      }).catch(() => {
+        // Already saved in localStorage
+      });
     },
     []
   );
@@ -144,12 +201,17 @@ export default function App() {
     [handleNavigate, stopAudio]
   );
 
+  const singleDedication = useMemo(() => {
+    if (routeState.tab !== 'song' || !routeState.songId) return null;
+    return dedications.find((d) => d.id === routeState.songId) ?? null;
+  }, [dedications, routeState]);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F7] text-[#141413]">
-      <Navbar activeTab={activeTab} onNavigate={handleNavigate} />
+      <Navbar activeTab={routeState.tab} onNavigate={handleNavigate} />
 
       <main className="flex-1">
-        {activeTab === 'home' && (
+        {routeState.tab === 'home' && (
           <HomeView
             dedications={dedications}
             sharedSongsCount={songCatalog.length}
@@ -162,7 +224,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'browse' && (
+        {routeState.tab === 'browse' && (
           <BrowseView
             dedications={dedications}
             playingId={playingId}
@@ -174,7 +236,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'submit' && (
+        {routeState.tab === 'submit' && (
           <SubmitView
             songCatalog={songCatalog}
             preselectedTrack={preselectedTrack}
@@ -184,7 +246,35 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'about' && <AboutView onNavigate={handleNavigate} />}
+        {routeState.tab === 'history' && (
+          <HistoryView
+            dedications={dedications}
+            playingId={playingId}
+            elapsedSec={elapsedSec}
+            durationSec={durationSec}
+            onTogglePlay={handleTogglePlay}
+            onOpenDetail={setSelectedDedication}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {routeState.tab === 'about' && <AboutView onNavigate={handleNavigate} />}
+
+        {routeState.tab === 'song' && (
+          <SingleDedicationView
+            dedication={singleDedication}
+            isPlaying={singleDedication ? playingId === singleDedication.id : false}
+            elapsedSec={
+              singleDedication && playingId === singleDedication.id ? elapsedSec : 0
+            }
+            durationSec={
+              singleDedication && playingId === singleDedication.id ? durationSec : 30
+            }
+            onTogglePlay={handleTogglePlay}
+            onReuseSong={handleReuseSong}
+            onNavigate={handleNavigate}
+          />
+        )}
       </main>
 
       <footer className="border-t border-[#E6E4DF] bg-white">
@@ -201,31 +291,25 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-[#5E5D59]">
             <button
               type="button"
-              onClick={() => handleNavigate('home')}
-              className="hover:text-[#141413] cursor-pointer"
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('browse')}
-              className="hover:text-[#141413] cursor-pointer"
-            >
-              Browse
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('submit')}
-              className="hover:text-[#141413] cursor-pointer"
-            >
-              Submit
-            </button>
-            <button
-              type="button"
               onClick={() => handleNavigate('about')}
               className="hover:text-[#141413] cursor-pointer"
             >
-              About &amp; pages.dev Setup
+              About
+            </button>
+            <a
+              href="https://www.tiktok.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#141413]"
+            >
+              TikTok
+            </a>
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="hover:text-[#141413] cursor-pointer"
+            >
+              Send Feedback
             </button>
           </div>
         </div>
@@ -243,6 +327,11 @@ export default function App() {
         onClose={() => setSelectedDedication(null)}
         onTogglePlay={handleTogglePlay}
         onReuseSong={handleReuseSong}
+      />
+
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
       />
     </div>
   );

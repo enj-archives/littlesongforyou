@@ -11,7 +11,7 @@ const NAV_ITEMS: { id: NavTab; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'browse', label: 'Browse' },
   { id: 'submit', label: 'Submit' },
-  { id: 'about', label: 'About' },
+  { id: 'history', label: 'History' },
 ];
 
 export function Navbar({ activeTab, onNavigate }: NavbarProps) {

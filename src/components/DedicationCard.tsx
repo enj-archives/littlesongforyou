@@ -101,7 +101,7 @@ export function DedicationCard({
         {/* Quiet 1-line unboxed metadata */}
         <div className={`flex items-center justify-between gap-3 text-xs ${styles.muted}`}>
           <div className="flex items-center gap-2 truncate">
-            <span>{hasMp3Preview ? '30s Preview' : 'Spotify'}</span>
+            <span>Spotify</span>
             <span aria-hidden="true">·</span>
             <span>{dedication.createdAtLabel}</span>
           </div>
@@ -113,7 +113,7 @@ export function DedicationCard({
               aria-label={`Open ${dedication.songTitle} on Spotify`}
               className={`inline-flex items-center gap-1 shrink-0 hover:underline ${styles.muted}`}
             >
-              <span>Spotify</span>
+              <span>Open</span>
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
@@ -188,7 +188,7 @@ export function DedicationCard({
                   aria-label={
                     isPlaying
                       ? `Pause ${dedication.songTitle}`
-                      : `Play 30-second preview of ${dedication.songTitle}`
+                      : `Play ${dedication.songTitle}`
                   }
                   className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${styles.playBtn}`}
                 >

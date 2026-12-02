@@ -1,0 +1,207 @@
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+}
+
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+}
+
+interface PagesContext {
+  request: Request;
+  env: {
+    DB?: D1Database;
+  };
+}
+
+function formatRelativeTime(createdAtMs: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - createdAtMs) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  return `${diffDays} days ago`;
+}
+
+export async function onRequestGet(context: PagesContext): Promise<Response> {
+  const db = context.env.DB;
+  if (!db) {
+    return Response.json({ configured: false, dedications: [], songs: [] });
+  }
+
+  try {
+    const dedRes = await db
+      .prepare(
+        `SELECT id, recipient, sender, message, spotify_track_id, spotify_url, preview_url, song_title, artist, cover_image, tone, created_at_ms
+         FROM dedications
+         ORDER BY created_at_ms DESC
+         LIMIT 200`
+      )
+      .all<{
+        id: string;
+        recipient: string;
+        sender: string;
+        message: string;
+        spotify_track_id: string;
+        spotify_url: string;
+        preview_url: string;
+        song_title: string;
+        artist: string;
+        cover_image: string;
+        tone: string;
+        created_at_ms: number;
+      }>();
+
+    const songRes = await db
+      .prepare(
+        `SELECT id, title, artist, cover_image, preview_url, spotify_url, used_count
+         FROM songs
+         ORDER BY used_count DESC, updated_at_ms DESC
+         LIMIT 200`
+      )
+      .all<{
+        id: string;
+        title: string;
+        artist: string;
+        cover_image: string;
+        preview_url: string;
+        spotify_url: string;
+        used_count: number;
+      }>();
+
+    const dedications = (dedRes.results ?? []).map((row) => ({
+      id: row.id,
+      recipient: row.recipient,
+      sender: row.sender,
+      message: row.message,
+      spotifyTrackId: row.spotify_track_id,
+      spotifyUrl: row.spotify_url,
+      previewUrl: row.preview_url,
+      songTitle: row.song_title,
+      artist: row.artist,
+      coverImage: row.cover_image,
+      tone: row.tone,
+      createdAtMs: row.created_at_ms,
+      createdAtLabel: formatRelativeTime(row.created_at_ms),
+    }));
+
+    const songs = (songRes.results ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      artist: row.artist,
+      coverImage: row.cover_image,
+      previewUrl: row.preview_url,
+      spotifyUrl: row.spotify_url,
+      usedCount: row.used_count,
+    }));
+
+    return Response.json({ configured: true, dedications, songs });
+  } catch {
+    return Response.json(
+      { error: 'Unable to load dedications from database.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const db = context.env.DB;
+  if (!db) {
+    return Response.json({ configured: false });
+  }
+
+  try {
+    const body = (await context.request.json()) as {
+      id?: string;
+      recipient?: string;
+      sender?: string;
+      message?: string;
+      spotifyTrackId?: string;
+      spotifyUrl?: string;
+      previewUrl?: string;
+      songTitle?: string;
+      artist?: string;
+      coverImage?: string;
+      tone?: string;
+      createdAtMs?: number;
+    };
+
+    const recipient = (body.recipient || '').trim().slice(0, 60);
+    const sender = (body.sender || 'Anonymous').trim().slice(0, 50) || 'Anonymous';
+    const message = (body.message || '').trim().slice(0, 280);
+    const spotifyTrackId = (body.spotifyTrackId || '').trim();
+    const spotifyUrl = (body.spotifyUrl || '').trim();
+    const previewUrl = (body.previewUrl || '').trim();
+    const songTitle = (body.songTitle || '').trim().slice(0, 120);
+    const artist = (body.artist || 'Spotify Artist').trim().slice(0, 120);
+    const coverImage = (body.coverImage || '').trim();
+    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(body.tone || '')
+      ? (body.tone as string)
+      : 'ivory';
+
+    if (!recipient || !message || !spotifyTrackId || !songTitle) {
+      return Response.json(
+        { error: 'Recipient, message, and Spotify song are required.' },
+        { status: 400 }
+      );
+    }
+
+    const id = body.id?.trim() || `ded-${Date.now()}`;
+    const createdAtMs = typeof body.createdAtMs === 'number' ? body.createdAtMs : Date.now();
+
+    await db
+      .prepare(
+        `INSERT INTO dedications (id, recipient, sender, message, spotify_track_id, spotify_url, preview_url, song_title, artist, cover_image, tone, created_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        recipient,
+        sender,
+        message,
+        spotifyTrackId,
+        spotifyUrl,
+        previewUrl,
+        songTitle,
+        artist,
+        coverImage,
+        tone,
+        createdAtMs
+      )
+      .run();
+
+    await db
+      .prepare(
+        `INSERT INTO songs (id, title, artist, cover_image, preview_url, spotify_url, used_count, updated_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           title = excluded.title,
+           artist = excluded.artist,
+           cover_image = excluded.cover_image,
+           preview_url = excluded.preview_url,
+           used_count = songs.used_count + 1,
+           updated_at_ms = excluded.updated_at_ms`
+      )
+      .bind(
+        spotifyTrackId,
+        songTitle,
+        artist,
+        coverImage,
+        previewUrl,
+        spotifyUrl,
+        createdAtMs
+      )
+      .run();
+
+    return Response.json({ configured: true, ok: true, id });
+  } catch {
+    return Response.json(
+      { error: 'Unable to save dedication to database.' },
+      { status: 500 }
+    );
+  }
+}

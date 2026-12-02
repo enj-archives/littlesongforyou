@@ -55,9 +55,8 @@ export function HomeView({
                 Send a song with the words you meant to say.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4A4945]">
-                Paste any Spotify song link—or pick from songs already shared here—to
-                create a personal dedication with a 30-second audio preview anyone can
-                listen to without logging in.
+                Paste any Spotify song link, or choose from songs already shared here, to
+                create a personal dedication anyone can listen to right on the page.
               </p>
             </div>
 
@@ -93,31 +92,19 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Full-Width 4-Column Summary Strip */}
+      {/* 2-Column Summary Tally Strip */}
       <section className="border-y border-[#E6E4DF] bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-y divide-[#E6E4DF] sm:grid-cols-4 sm:divide-x sm:divide-y-0 px-4 sm:px-6 lg:px-8">
-          <div className="py-5 pr-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-[#E6E4DF] px-4 sm:px-6 lg:px-8">
+          <div className="py-5 pr-4 sm:pr-8">
             <p className="text-xs text-[#5E5D59]">Messages Shared</p>
             <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
               {dedications.length}
             </p>
           </div>
-          <div className="py-5 pl-4 sm:px-6">
+          <div className="py-5 pl-6 sm:pl-8">
             <p className="text-xs text-[#5E5D59]">Reusable Spotify Songs</p>
             <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
               {sharedSongsCount}
-            </p>
-          </div>
-          <div className="py-5 pr-4 sm:px-6">
-            <p className="text-xs text-[#5E5D59]">Audio Playback</p>
-            <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
-              30s Preview
-            </p>
-          </div>
-          <div className="py-5 pl-4 sm:pl-6">
-            <p className="text-xs text-[#5E5D59]">Spotify Login Required</p>
-            <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#141413]">
-              None
             </p>
           </div>
         </div>
@@ -131,7 +118,7 @@ export function HomeView({
               Recent Musical Messages
             </h2>
             <p className="mt-1.5 text-sm text-[#5E5D59]">
-              Search by recipient name or listen to a 30-second song preview.
+              Search by recipient name or listen to a dedicated song below.
             </p>
           </div>
 
@@ -220,16 +207,16 @@ export function HomeView({
         )}
       </section>
 
-      {/* Editorial 3-Step Rhythm */}
+      {/* Editorial 3-Step Instructions */}
       <section className="border-t border-[#E6E4DF] bg-white">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
           <div className="max-w-2xl">
             <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
-              How Every Song Becomes Reusable
+              How It Works
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-              No Spotify login or API keys needed—every track added grows the shared song
-              library.
+              No account required. Share a Spotify song and grow the reusable song
+              catalog together.
             </p>
           </div>
 
@@ -240,7 +227,7 @@ export function HomeView({
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
                 Copy any song link from Spotify. LittleSongForYou automatically reads the
-                song title, artist, album art, and 30-second MP3 preview.
+                song title, artist, album art, and audio track.
               </p>
             </div>
 
@@ -250,7 +237,7 @@ export function HomeView({
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
                 Visitors and recipients can press Play right on any dedication card to
-                hear the 30-second preview immediately—even without a Spotify account.
+                hear the song immediately, even without a Spotify account.
               </p>
             </div>
 

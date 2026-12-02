@@ -56,7 +56,7 @@ export function BrowseView({
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5D59]">
             Search for a recipient&rsquo;s name, sender, or Spotify song title to listen to
-            their 30-second musical dedication.
+            their musical dedication.
           </p>
         </div>
 
@@ -108,8 +108,8 @@ export function BrowseView({
             The archive is empty
           </h2>
           <p className="mt-2 mx-auto max-w-md text-sm text-[#5E5D59]">
-            There are no sample songs here—every dedication comes from senders adding real
-            Spotify links with 30-second audio previews.
+            There are no sample songs here. Every dedication comes from senders sharing
+            Spotify tracks with personal notes.
           </p>
           <button
             type="button"

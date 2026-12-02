@@ -1,7 +1,90 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
+
+interface StoredDedication {
+  id: string;
+  recipient: string;
+  sender: string;
+  message: string;
+  spotifyTrackId: string;
+  spotifyUrl: string;
+  previewUrl: string;
+  songTitle: string;
+  artist: string;
+  coverImage: string;
+  tone: string;
+  createdAtMs: number;
+}
+
+interface StoredSong {
+  id: string;
+  title: string;
+  artist: string;
+  coverImage: string;
+  previewUrl: string;
+  spotifyUrl: string;
+  usedCount: number;
+}
+
+interface StoredFeedback {
+  id: string;
+  name: string;
+  topic: string;
+  note: string;
+  createdAtMs: number;
+}
+
+interface LocalStore {
+  dedications: StoredDedication[];
+  songs: StoredSong[];
+  feedback: StoredFeedback[];
+}
+
+const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_FILE = path.join(DATA_DIR, 'store.json');
+
+function readStore(): LocalStore {
+  try {
+    if (!fs.existsSync(DATA_FILE)) {
+      return { dedications: [], songs: [], feedback: [] };
+    }
+    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as Partial<LocalStore>;
+    return {
+      dedications: Array.isArray(parsed.dedications) ? parsed.dedications : [],
+      songs: Array.isArray(parsed.songs) ? parsed.songs : [],
+      feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+    };
+  } catch {
+    return { dedications: [], songs: [], feedback: [] };
+  }
+}
+
+function writeStore(store: LocalStore) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), 'utf-8');
+  } catch {
+    // Ignore local write errors
+  }
+}
+
+function formatRelativeTime(createdAtMs: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - createdAtMs) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  return `${diffDays} days ago`;
+}
 
 function extractSpotifyTrackId(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
@@ -34,7 +117,6 @@ async function fetchSpotifyTrackMetadata(trackId: string) {
   let coverImage = '';
   let previewUrl = '';
 
-  // 1. Fetch Spotify's public embed page for artist name, cover art, and 30s MP3 preview URL
   try {
     const embedRes = await fetch(`https://open.spotify.com/embed/track/${trackId}`, {
       headers: {
@@ -70,7 +152,6 @@ async function fetchSpotifyTrackMetadata(trackId: string) {
     // Fall back to oEmbed below
   }
 
-  // 2. Fallback / supplement via official Spotify oEmbed endpoint
   if (!title || !coverImage) {
     const oembedRes = await fetch(
       `https://open.spotify.com/oembed?url=${encodeURIComponent(canonicalUrl)}`
@@ -103,6 +184,102 @@ async function fetchSpotifyTrackMetadata(trackId: string) {
 async function startServer() {
   const app = express();
   const PORT = 3000;
+
+  app.use(express.json());
+
+  app.get('/api/dedications', (_req, res) => {
+    const store = readStore();
+    const dedications = store.dedications.map((item) => ({
+      ...item,
+      createdAtLabel: formatRelativeTime(item.createdAtMs),
+    }));
+    res.json({ configured: true, dedications, songs: store.songs });
+  });
+
+  app.post('/api/dedications', (req, res) => {
+    const body = req.body as Partial<StoredDedication>;
+    const recipient = (body.recipient || '').trim().slice(0, 60);
+    const sender = (body.sender || 'Anonymous').trim().slice(0, 50) || 'Anonymous';
+    const message = (body.message || '').trim().slice(0, 280);
+    const spotifyTrackId = (body.spotifyTrackId || '').trim();
+    const spotifyUrl = (body.spotifyUrl || '').trim();
+    const previewUrl = (body.previewUrl || '').trim();
+    const songTitle = (body.songTitle || '').trim().slice(0, 120);
+    const artist = (body.artist || 'Spotify Artist').trim().slice(0, 120);
+    const coverImage = (body.coverImage || '').trim();
+    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(body.tone || '')
+      ? (body.tone as string)
+      : 'ivory';
+
+    if (!recipient || !message || !spotifyTrackId || !songTitle) {
+      res.status(400).json({ error: 'Recipient, message, and Spotify song are required.' });
+      return;
+    }
+
+    const store = readStore();
+    const createdAtMs = typeof body.createdAtMs === 'number' ? body.createdAtMs : Date.now();
+    const id = body.id?.trim() || `ded-${createdAtMs}`;
+
+    const entry: StoredDedication = {
+      id,
+      recipient,
+      sender,
+      message,
+      spotifyTrackId,
+      spotifyUrl,
+      previewUrl,
+      songTitle,
+      artist,
+      coverImage,
+      tone,
+      createdAtMs,
+    };
+
+    store.dedications = [entry, ...store.dedications];
+
+    const existingSong = store.songs.find((s) => s.id === spotifyTrackId);
+    if (existingSong) {
+      existingSong.title = songTitle;
+      existingSong.artist = artist;
+      existingSong.coverImage = coverImage || existingSong.coverImage;
+      existingSong.previewUrl = previewUrl || existingSong.previewUrl;
+      existingSong.usedCount += 1;
+    } else {
+      store.songs = [
+        {
+          id: spotifyTrackId,
+          title: songTitle,
+          artist,
+          coverImage,
+          previewUrl,
+          spotifyUrl,
+          usedCount: 1,
+        },
+        ...store.songs,
+      ];
+    }
+
+    writeStore(store);
+    res.json({ configured: true, ok: true, id });
+  });
+
+  app.post('/api/feedback', (req, res) => {
+    const body = req.body as { name?: string; topic?: string; note?: string };
+    const name = (body.name || 'Visitor').trim().slice(0, 60) || 'Visitor';
+    const topic = (body.topic || 'Suggestion').trim().slice(0, 40) || 'Suggestion';
+    const note = (body.note || '').trim().slice(0, 500);
+
+    if (!note) {
+      res.status(400).json({ error: 'Feedback message is required.' });
+      return;
+    }
+
+    const store = readStore();
+    const id = `fb-${Date.now()}`;
+    store.feedback = [{ id, name, topic, note, createdAtMs: Date.now() }, ...store.feedback];
+    writeStore(store);
+    res.json({ configured: true, ok: true, id });
+  });
 
   app.get('/api/spotify-oembed', async (req, res) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';

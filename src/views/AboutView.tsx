@@ -8,28 +8,28 @@ interface AboutViewProps {
 
 const DEPLOY_STEPS = [
   {
-    step: '01. Build & Push to GitHub',
+    step: '01. Create a Cloudflare D1 Database',
     summary:
-      'Commit your React code, .npmrc, wrangler.toml, and functions/ folder to GitHub. No Spotify Premium or Spotify Developer API keys are required.',
-    command: 'npm run build',
-  },
-  {
-    step: '02. Automatic 30s Spotify Previews on pages.dev',
-    summary:
-      'The included /functions/api/spotify-oembed.ts route runs serverless on Cloudflare Pages to fetch track title, artist, album art, and 30-second MP3 previews directly from Spotify links.',
-    command: 'functions/api/spotify-oembed.ts',
-  },
-  {
-    step: '03. Optional Direct CLI Deploy via Wrangler',
-    summary:
-      'If deploying from your terminal instead of GitHub auto-deploy, build first and deploy dist together with the /functions folder.',
-    command: 'npx wrangler pages deploy dist --project-name=littlesongforyou',
-  },
-  {
-    step: '04. Add Global Database Persistence with D1',
-    summary:
-      'When you are ready for visitors on different devices to share the same dedications and reusable song catalog, create a Cloudflare D1 database and bind it to /functions/api/dedications.ts.',
+      'In Cloudflare Dashboard, go to Storage & Databases -> D1 SQL Database -> Create, and name it littlesongforyou-db.',
     command: 'npx wrangler d1 create littlesongforyou-db',
+  },
+  {
+    step: '02. Create the Tables from schema.sql',
+    summary:
+      'Open the D1 Console tab in Cloudflare Dashboard and run the contents of schema.sql to create the dedications, songs, and feedback tables.',
+    command: 'npx wrangler d1 execute littlesongforyou-db --remote --file=./schema.sql',
+  },
+  {
+    step: '03. Bind D1 to Your Pages Project',
+    summary:
+      'Go to Workers & Pages -> littlesongforyou -> Settings -> Bindings -> Add -> D1 database, set Variable name to DB, and pick littlesongforyou-db.',
+    command: 'Variable name: DB  |  D1 database: littlesongforyou-db',
+  },
+  {
+    step: '04. View Entries & Feedback Individually',
+    summary:
+      'Open Storage & Databases -> D1 -> littlesongforyou-db -> Tables in Cloudflare Dashboard to inspect every row in dedications, songs, and feedback individually.',
+    command: 'SELECT * FROM feedback ORDER BY created_at_ms DESC;',
   },
 ];
 
@@ -57,16 +57,16 @@ export function AboutView({ onNavigate }: AboutViewProps) {
         </h1>
         <div className="mt-5 space-y-4 text-base leading-relaxed text-[#2D2C2A]">
           <p>
-            For two years, SendTheSong was a quiet refuge on the web—a place where people
+            For two years, SendTheSong was a quiet refuge on the web, a place where people
             could pair a single song with an honest message for a friend, parent, partner,
             or someone they missed. When it went offline, those small musical letters left
             a real gap.
           </p>
           <p>
             LittleSongForYou rebuilds that spirit from the ground up with React, Spotify
-            track links with 30-second audio previews (playable without logging in), and a
-            community-built reusable song catalog hosted on Cloudflare Pages—dedicated to
-            my child and to the original creator.
+            track links playable without logging in, and a community-built reusable song
+            catalog hosted on Cloudflare Pages, dedicated to my child and to the original
+            creator.
           </p>
         </div>
 
@@ -90,13 +90,13 @@ export function AboutView({ onNavigate }: AboutViewProps) {
 
       <div className="pt-10">
         <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413]">
-          Cloudflare Pages (pages.dev) Setup
+          Collecting Submissions &amp; Feedback with Cloudflare D1
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-          Zero Spotify Developer keys or Premium accounts needed—Cloudflare Pages serves
-          both your React app and{' '}
-          <span className="font-mono text-[#141413]">/functions/api/spotify-oembed</span>{' '}
-          automatically.
+          This project includes{' '}
+          <span className="font-mono text-[#141413]">/functions/api/dedications.ts</span>{' '}
+          and <span className="font-mono text-[#141413]">/functions/api/feedback.ts</span>{' '}
+          so you can store and view all entries individually in Cloudflare D1.
         </p>
 
         <div className="mt-8 space-y-6">

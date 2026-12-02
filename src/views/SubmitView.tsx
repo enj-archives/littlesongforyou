@@ -201,8 +201,8 @@ export function SubmitView({
           Send a Musical Message
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5D59]">
-          Paste any Spotify track link to load its 30-second audio preview, or search
-          songs already added by previous senders.
+          Paste any Spotify track link to load the song, or search songs already added by
+          previous senders.
         </p>
       </div>
 
@@ -218,18 +218,27 @@ export function SubmitView({
                 Dedication for {submittedTitle} published.
               </p>
               <p className="mt-0.5 text-xs text-[#166534]">
-                Its Spotify track is also saved in the shared catalog so others can search
-                and reuse it.
+                It is now visible in Browse and History, and its song is saved for others
+                to reuse.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('browse')}
-            className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            View in Browse
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="rounded-lg border border-[#86EFAC] bg-white px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#DCFCE7] whitespace-nowrap cursor-pointer"
+            >
+              View History
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('browse')}
+              className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap cursor-pointer"
+            >
+              View in Browse
+            </button>
+          </div>
         </div>
       )}
 
@@ -270,41 +279,38 @@ export function SubmitView({
             </div>
 
             {selectedTrack ? (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3.5 rounded-lg border border-[#E6E4DF] bg-[#FAF9F7] p-3">
-                  <ArtworkImage
-                    src={selectedTrack.coverImage}
-                    alt={`${selectedTrack.title} album cover`}
-                    className="h-12 w-12 shrink-0 rounded-md object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-[#141413]">
-                      {selectedTrack.title}
-                    </p>
-                    <p className="truncate text-xs text-[#5E5D59]">
-                      {selectedTrack.artist}
-                      {selectedTrack.previewUrl ? ' · 30s preview ready' : ''}
-                    </p>
-                  </div>
-                  {selectedTrack.previewUrl && (
-                    <button
-                      type="button"
-                      onClick={() => toggleSamplePreview(selectedTrack.previewUrl)}
-                      aria-label={
-                        previewPlayingUrl === selectedTrack.previewUrl
-                          ? 'Pause preview'
-                          : 'Test 30s preview'
-                      }
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#141413] text-white hover:bg-[#2B2B28] cursor-pointer"
-                    >
-                      {previewPlayingUrl === selectedTrack.previewUrl ? (
-                        <Pause className="h-3.5 w-3.5" />
-                      ) : (
-                        <Play className="h-3.5 w-3.5 translate-x-[1px]" />
-                      )}
-                    </button>
-                  )}
+              <div className="flex items-center gap-3.5 rounded-lg border border-[#E6E4DF] bg-[#FAF9F7] p-3">
+                <ArtworkImage
+                  src={selectedTrack.coverImage}
+                  alt={`${selectedTrack.title} album cover`}
+                  className="h-12 w-12 shrink-0 rounded-md object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[#141413]">
+                    {selectedTrack.title}
+                  </p>
+                  <p className="truncate text-xs text-[#5E5D59]">
+                    {selectedTrack.artist}
+                  </p>
                 </div>
+                {selectedTrack.previewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSamplePreview(selectedTrack.previewUrl)}
+                    aria-label={
+                      previewPlayingUrl === selectedTrack.previewUrl
+                        ? 'Pause song'
+                        : 'Play song'
+                    }
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#141413] text-white hover:bg-[#2B2B28] cursor-pointer"
+                  >
+                    {previewPlayingUrl === selectedTrack.previewUrl ? (
+                      <Pause className="h-3.5 w-3.5" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5 translate-x-[1px]" />
+                    )}
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -365,7 +371,7 @@ export function SubmitView({
 
                   {songCatalog.length === 0 ? (
                     <p className="mt-2 rounded-lg border border-[#EEECE7] bg-[#FAF9F7] px-3 py-2.5 text-xs text-[#5E5D59]">
-                      No shared songs yet. Paste a Spotify track link above—once you
+                      No shared songs yet. Paste a Spotify track link above. Once you
                       publish, that song becomes searchable here for everyone else.
                     </p>
                   ) : (
@@ -418,7 +424,7 @@ export function SubmitView({
                                   <button
                                     type="button"
                                     onClick={() => toggleSamplePreview(track.previewUrl)}
-                                    aria-label={`Preview ${track.title}`}
+                                    aria-label={`Play ${track.title}`}
                                     className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DCD9D0] bg-white text-[#141413] hover:bg-[#F3F1EC] cursor-pointer"
                                   >
                                     {previewPlayingUrl === track.previewUrl ? (
@@ -537,7 +543,12 @@ export function SubmitView({
             </div>
           </div>
 
-          <div className="pt-2">
+          <p className="text-xs leading-relaxed text-[#5E5D59]">
+            Messages are posted without logins and cannot be edited once published. Please
+            keep notes general and public-friendly.
+          </p>
+
+          <div className="pt-1">
             <button
               type="submit"
               className="w-full sm:w-auto rounded-lg bg-[#1E3A8A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#172E6E] transition-colors cursor-pointer"

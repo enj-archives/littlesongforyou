@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Pause, Play, Repeat, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Link2, Pause, Play, Repeat, X } from 'lucide-react';
 import { Dedication, SpotifyTrack } from '../types';
 import { formatSeconds } from '../data/dedications';
 import { ArtworkImage } from './ArtworkImage';
@@ -24,6 +24,7 @@ export function DedicationModal({
   onReuseSong,
 }: DedicationModalProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!dedication) return;
@@ -43,13 +44,24 @@ export function DedicationModal({
     : 0;
 
   const handleCopy = async () => {
-    const shareText = `To: ${dedication.recipient}\n"${dedication.message}"\n— ${dedication.songTitle} by ${dedication.artist}\n${dedication.spotifyUrl}\n(Sent via LittleSongForYou)`;
+    const shareText = `To: ${dedication.recipient}\n"${dedication.message}"\n- ${dedication.songTitle} by ${dedication.artist}\n${dedication.spotifyUrl}\n(Sent via LittleSongForYou)`;
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    const url = `${window.location.origin}/#song/${dedication.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setCopiedLink(false);
     }
   };
 
@@ -79,7 +91,7 @@ export function DedicationModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[#5E5D59]">
-            <span>{hasMp3Preview ? '30s Preview' : 'Spotify'}</span>
+            <span>Spotify</span>
             <span aria-hidden="true">·</span>
             <span>{dedication.createdAtLabel}</span>
           </div>
@@ -137,7 +149,7 @@ export function DedicationModal({
                   ) : (
                     <>
                       <Play className="h-3.5 w-3.5" />
-                      <span>Play 30s Preview</span>
+                      <span>Play</span>
                     </>
                   )}
                 </button>
@@ -170,7 +182,7 @@ export function DedicationModal({
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEECE7] pt-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {dedication.spotifyUrl && (
               <a
                 href={dedication.spotifyUrl}
@@ -178,7 +190,7 @@ export function DedicationModal({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E3A8A] hover:underline"
               >
-                <span>Open Full Song</span>
+                <span>Open in Spotify</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}
@@ -194,23 +206,43 @@ export function DedicationModal({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#DCD9D0] bg-white px-4 py-2 text-xs font-semibold text-[#141413] hover:bg-[#F3F1EC] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
-                <span>Copied Note</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>Copy Dedication</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2 text-xs font-semibold text-[#141413] hover:bg-[#F3F1EC] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                  <span>Link Copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2 text-xs font-semibold text-[#141413] hover:bg-[#F3F1EC] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                  <span>Copied Note</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy Note</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>
