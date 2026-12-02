@@ -1,3 +1,8 @@
 name = "littlesongforyou"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "littlesongforyou-db"
+database_id = "299b8651-45e2-4adf-a4ac-78649b42122f"
