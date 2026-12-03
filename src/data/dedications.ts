@@ -1,6 +1,6 @@
 import { Dedication, SpotifyTrack } from '../types';
 
-export const HERO_IMAGE = '/src/assets/images/hero_vinyl_letters_1796215877747.jpg';
+export const HERO_IMAGE = '/assets/aistudio/Sunset_a92f2dd1.jpg';
 
 export const INITIAL_DEDICATIONS: Dedication[] = [];
 export const INITIAL_SONG_CATALOG: SpotifyTrack[] = [];
@@ -89,4 +89,30 @@ export function formatSeconds(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
   const secs = Math.floor(totalSeconds % 60);
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function formatPhilippineDateTime(timestampMs: number): string {
+  try {
+    const datePart = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date(timestampMs));
+
+    const timePart = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date(timestampMs));
+
+    return `${datePart} at ${timePart} (UTC+8, Philippine Time)`;
+  } catch {
+    return new Date(timestampMs).toUTCString();
+  }
+}
+
+export function getDedicationShareUrl(id: string): string {
+  return `${window.location.origin}/#song/${id}`;
 }

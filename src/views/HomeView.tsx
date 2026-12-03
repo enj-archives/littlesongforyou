@@ -48,15 +48,18 @@ export function HomeView({
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
-              <p className="text-xs font-medium tracking-wide text-[#5E5D59]">
-                Inspired by SendTheSong, Dedicated to My Child Self
+              <p className="font-handwriting text-2xl sm:text-[28px] leading-snug text-[#4A4945]">
+                Inspired by SendTheSong, Dedicated to a Younger Self
               </p>
-              <h1 className="mt-4 font-editorial text-4xl font-semibold tracking-tight text-[#141413] sm:text-5xl leading-[1.1] [text-wrap:balance]">
-                Send a song with the words you meant to say.
+              <h1 className="mt-3 font-editorial text-4xl font-semibold tracking-tight text-[#141413] sm:text-5xl leading-[1.15] [text-wrap:balance]">
+                Send a song with{' '}
+                <span className="font-handwriting text-5xl sm:text-6xl font-normal text-[#1E3A8A]">
+                  the words you meant to say.
+                </span>
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4A4945]">
                 Paste any Spotify song link, or choose from songs already shared here, to
-                create a personal dedication anyone can listen to right on the page.
+                create a personal message anyone can listen to right on the page.
               </p>
             </div>
 
@@ -84,7 +87,7 @@ export function HomeView({
             <div className="h-64 overflow-hidden rounded-2xl border border-[#E6E4DF] bg-[#EFECE6] sm:h-80 lg:h-full lg:min-h-[360px]">
               <ArtworkImage
                 src={HERO_IMAGE}
-                alt="Vinyl record beside handwritten dedication letters and a brass pen"
+                alt="Golden sunset reflecting over calm water at dusk"
                 className="h-full w-full object-cover"
               />
             </div>
@@ -110,12 +113,12 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Recent Musical Messages Dashboard Section */}
+      {/* Recent Personal Messages Dashboard Section */}
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
-              Recent Musical Messages
+              Recent Personal Messages
             </h2>
             <p className="mt-1.5 text-sm text-[#5E5D59]">
               Search by recipient name or listen to a dedicated song below.
@@ -130,7 +133,7 @@ export function HomeView({
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Search recipient or song..."
-                aria-label="Search recent musical messages"
+                aria-label="Search recent personal messages"
                 className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2 pl-9 pr-3 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
               />
             </div>
@@ -148,11 +151,11 @@ export function HomeView({
         {dedications.length === 0 ? (
           <div className="mt-8 rounded-xl border border-[#E6E4DF] bg-white p-12 text-center">
             <h3 className="font-editorial text-xl font-semibold text-[#141413]">
-              No song dedications yet
+              No personal messages yet
             </h3>
             <p className="mt-2 mx-auto max-w-md text-sm text-[#5E5D59]">
               Paste any Spotify song link to add the first track and write a personal
-              musical message. Once added, anyone can search and reuse that song.
+              message. Once added, anyone can search and reuse that song.
             </p>
             <div className="mt-6">
               <button
@@ -222,8 +225,9 @@ export function HomeView({
 
           <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
             <div className="border-t border-[#E6E4DF] pt-5">
-              <h3 className="text-base font-semibold text-[#141413]">
-                01. Paste a Spotify Track Link
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 01</span>
+              <h3 className="mt-1 text-base font-semibold text-[#141413]">
+                Paste a Spotify Track Link
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
                 Copy any song link from Spotify. LittleSongForYou automatically reads the
@@ -232,22 +236,24 @@ export function HomeView({
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
-              <h3 className="text-base font-semibold text-[#141413]">
-                02. Listen Without Logging In
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 02</span>
+              <h3 className="mt-1 text-base font-semibold text-[#141413]">
+                Listen Without Logging In
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Visitors and recipients can press Play right on any dedication card to
+                Visitors and recipients can press Play right on any message card to
                 hear the song immediately, even without a Spotify account.
               </p>
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
-              <h3 className="text-base font-semibold text-[#141413]">
-                03. Search &amp; Reuse Shared Songs
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 03</span>
+              <h3 className="mt-1 text-base font-semibold text-[#141413]">
+                Search &amp; Reuse Shared Songs
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Every Spotify song used in a dedication is saved to the searchable song
-                catalog so future senders can find it by name and dedicate it too.
+                Every Spotify song used in a personal message is saved to the searchable
+                song catalog so future senders can find it by name and dedicate it too.
               </p>
             </div>
           </div>

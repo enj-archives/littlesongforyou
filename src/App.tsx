@@ -13,7 +13,6 @@ import {
   upsertSongInCatalog,
 } from './data/dedications';
 import { Navbar } from './components/Navbar';
-import { DedicationModal } from './components/DedicationModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { HomeView } from './views/HomeView';
 import { BrowseView } from './views/BrowseView';
@@ -23,6 +22,12 @@ import { AboutView } from './views/AboutView';
 import { SingleDedicationView } from './views/SingleDedicationView';
 
 function parseHashState(): { tab: NavTab; songId: string | null } {
+  const path = window.location.pathname.trim();
+  if (path.toLowerCase().startsWith('/song/')) {
+    const pathId = path.slice(6).replace(/\/+$/, '').trim();
+    if (pathId) return { tab: 'song', songId: pathId };
+  }
+
   const raw = window.location.hash.replace('#', '').trim();
   const lower = raw.toLowerCase();
   if (lower.startsWith('song/')) {
@@ -48,7 +53,6 @@ export default function App() {
   const [dedications, setDedications] = useState<Dedication[]>(() => loadDedications());
   const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
   const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
-  const [selectedDedication, setSelectedDedication] = useState<Dedication | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -67,7 +71,16 @@ export default function App() {
 
   const handleNavigate = useCallback((tab: NavTab) => {
     setRouteState({ tab, songId: null });
+    if (window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/');
+    }
     window.location.hash = tab;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenDedicationPage = useCallback((dedication: Dedication) => {
+    setRouteState({ tab: 'song', songId: dedication.id });
+    window.location.hash = `song/${dedication.id}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -219,7 +232,7 @@ export default function App() {
             elapsedSec={elapsedSec}
             durationSec={durationSec}
             onTogglePlay={handleTogglePlay}
-            onOpenDetail={setSelectedDedication}
+            onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
         )}
@@ -231,7 +244,7 @@ export default function App() {
             elapsedSec={elapsedSec}
             durationSec={durationSec}
             onTogglePlay={handleTogglePlay}
-            onOpenDetail={setSelectedDedication}
+            onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
         )}
@@ -253,7 +266,7 @@ export default function App() {
             elapsedSec={elapsedSec}
             durationSec={durationSec}
             onTogglePlay={handleTogglePlay}
-            onOpenDetail={setSelectedDedication}
+            onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
         )}
@@ -284,7 +297,7 @@ export default function App() {
               LittleSongForYou
             </span>
             <p className="mt-1 text-xs text-[#5E5D59]">
-              Dedicated to my child self, inspired by SendTheSong.
+              Dedicated to a younger self, inspired by SendTheSong.
             </p>
           </div>
 
@@ -297,7 +310,7 @@ export default function App() {
               About
             </button>
             <a
-              href="https://www.tiktok.com"
+              href="https://www.tiktok.com/@enj.archives"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[#141413]"
@@ -314,20 +327,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
-      <DedicationModal
-        dedication={selectedDedication}
-        isPlaying={selectedDedication ? playingId === selectedDedication.id : false}
-        elapsedSec={
-          selectedDedication && playingId === selectedDedication.id ? elapsedSec : 0
-        }
-        durationSec={
-          selectedDedication && playingId === selectedDedication.id ? durationSec : 30
-        }
-        onClose={() => setSelectedDedication(null)}
-        onTogglePlay={handleTogglePlay}
-        onReuseSong={handleReuseSong}
-      />
 
       <FeedbackModal
         open={feedbackOpen}

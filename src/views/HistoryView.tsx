@@ -80,7 +80,7 @@ export function HistoryView({
             No messages sent in the last 7 days
           </h2>
           <p className="mt-2 mx-auto max-w-md text-sm text-[#5E5D59]">
-            Any musical dedications you publish will appear here for 7 days so you can
+            Any personal messages you publish will appear here for 7 days so you can
             revisit or copy them easily.
           </p>
           <button

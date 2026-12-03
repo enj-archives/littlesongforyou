@@ -52,11 +52,11 @@ export function BrowseView({
             Dedication Archive · Search by Name or Song
           </p>
           <h1 className="mt-2 font-editorial text-3xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
-            Browse Musical Dedications
+            Browse Personal Messages
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5D59]">
             Search for a recipient&rsquo;s name, sender, or Spotify song title to listen to
-            their musical dedication.
+            their personal message.
           </p>
         </div>
 
@@ -78,7 +78,7 @@ export function BrowseView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by recipient, sender, song, or artist..."
-            aria-label="Search all musical dedications"
+            aria-label="Search all personal messages"
             className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2.5 pl-9 pr-3 text-sm text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
           />
         </div>

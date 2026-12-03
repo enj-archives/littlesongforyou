@@ -53,7 +53,7 @@ export function AboutView({ onNavigate }: AboutViewProps) {
           About LittleSongForYou · Tribute &amp; Architecture
         </p>
         <h1 className="mt-2 font-editorial text-3xl font-semibold tracking-tight text-[#141413] sm:text-4xl [text-wrap:balance]">
-          Dedicated to My Child Self, Inspired by SendTheSong
+          Dedicated to a Younger Self, Inspired by SendTheSong
         </h1>
         <div className="mt-5 space-y-4 text-base leading-relaxed text-[#2D2C2A]">
           <p>
@@ -66,7 +66,7 @@ export function AboutView({ onNavigate }: AboutViewProps) {
             LittleSongForYou is inspired by SendTheSong and rebuilt from the ground up
             with React, Spotify track links playable without logging in, and a
             community-built reusable song catalog hosted on Cloudflare Pages, dedicated
-            to my child self and every quiet wish from the past.
+            to the creator&rsquo;s younger self and every quiet wish from the past.
           </p>
         </div>
 

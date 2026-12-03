@@ -130,7 +130,7 @@ export function DedicationCard({
           >
             To: {dedication.recipient}
           </h3>
-          <p className={`mt-3 text-[15px] leading-relaxed line-clamp-4 ${styles.body}`}>
+          <p className={`mt-2.5 font-handwriting text-[26px] leading-[1.2] line-clamp-3 ${styles.body}`}>
             {dedication.message}
           </p>
         </button>

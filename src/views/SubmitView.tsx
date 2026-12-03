@@ -41,7 +41,22 @@ export function SubmitView({
   const [tone, setTone] = useState<CardTone>('ivory');
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+  const [submittedEntry, setSubmittedEntry] = useState<{
+    id: string;
+    recipient: string;
+  } | null>(null);
+  const [copiedNewLink, setCopiedNewLink] = useState(false);
+
+  const handleCopySubmittedLink = async (id: string) => {
+    const shareUrl = `${window.location.origin}/#song/${id}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedNewLink(true);
+      window.setTimeout(() => setCopiedNewLink(false), 2000);
+    } catch {
+      setCopiedNewLink(false);
+    }
+  };
 
   useEffect(() => {
     if (preselectedTrack) {
@@ -183,7 +198,8 @@ export function SubmitView({
     };
 
     onAddDedication(newEntry, selectedTrack);
-    setSubmittedTitle(newEntry.recipient);
+    setSubmittedEntry({ id: newEntry.id, recipient: newEntry.recipient });
+    setCopiedNewLink(false);
     setErrorMsg('');
     setRecipient('');
     setSender('');
@@ -198,7 +214,7 @@ export function SubmitView({
           Spotify Link &amp; Shared Song Catalog · No Login Needed
         </p>
         <h1 className="mt-2 font-editorial text-3xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
-          Send a Musical Message
+          Send a Personal Message
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5D59]">
           Paste any Spotify track link to load the song, or search songs already added by
@@ -206,38 +222,42 @@ export function SubmitView({
         </p>
       </div>
 
-      {submittedTitle && (
+      {submittedEntry && (
         <div
           role="status"
-          className="mt-6 flex flex-col gap-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-5 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-6 flex flex-col gap-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-5"
         >
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
-            <div>
-              <p className="text-sm font-semibold text-[#14532D]">
-                Dedication for {submittedTitle} published.
-              </p>
-              <p className="mt-0.5 text-xs text-[#166534]">
-                It is now visible in Browse and History, and its song is saved for others
-                to reuse.
-              </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
+              <div>
+                <p className="text-sm font-semibold text-[#14532D]">
+                  Dedication for {submittedEntry.recipient} published.
+                </p>
+                <p className="mt-0.5 text-xs text-[#166534]">
+                  Share this unique link with them so they can open their personal message:
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleCopySubmittedLink(submittedEntry.id)}
+                className="rounded-lg border border-[#86EFAC] bg-white px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#DCFCE7] whitespace-nowrap cursor-pointer"
+              >
+                {copiedNewLink ? 'Link Copied' : 'Copy Link'}
+              </button>
+              <a
+                href={`/#song/${submittedEntry.id}`}
+                className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap cursor-pointer"
+              >
+                Open Message Page
+              </a>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('history')}
-              className="rounded-lg border border-[#86EFAC] bg-white px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#DCFCE7] whitespace-nowrap cursor-pointer"
-            >
-              View History
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('browse')}
-              className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap cursor-pointer"
-            >
-              View in Browse
-            </button>
+
+          <div className="rounded-lg border border-[#BBF7D0] bg-white px-3 py-2 font-mono text-xs text-[#14532D] break-all">
+            {`${window.location.origin}/#song/${submittedEntry.id}`}
           </div>
         </div>
       )}

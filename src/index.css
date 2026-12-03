@@ -4,6 +4,7 @@
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-handwriting: "Reenie Beanie", cursive;
 }
 
 @layer base {
@@ -14,6 +15,10 @@
 
   h1, h2, .font-editorial {
     font-family: var(--font-display);
+  }
+
+  .font-handwriting {
+    font-family: var(--font-handwriting);
   }
 }
 
