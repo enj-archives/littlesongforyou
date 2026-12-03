@@ -25,13 +25,20 @@ export function Navbar({ activeTab, onNavigate }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E6E4DF] bg-[#FAF9F7]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-element Brand Wordmark */}
+        {/* Zone 1: Brand Logo + Wordmark */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="font-editorial text-xl font-semibold tracking-tight text-[#141413] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] cursor-pointer"
+          className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] cursor-pointer"
         >
-          LittleSongForYou
+          <img
+            src="/assets/aistudio/1_411f041c.png"
+            alt="Enj Archives logo"
+            className="h-9 w-9 rounded-lg border border-[#E6E4DF] bg-white object-contain"
+          />
+          <span className="font-editorial text-xl font-semibold tracking-tight text-[#141413]">
+            LittleSongForYou
+          </span>
         </button>
 
         {/* Zone 2: 4 concise single-line nav links */}

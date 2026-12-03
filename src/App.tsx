@@ -225,13 +225,20 @@ export default function App() {
 
       <footer className="border-t border-[#E6E4DF] bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <div>
-            <span className="font-editorial text-base font-semibold text-[#141413]">
-              LittleSongForYou
-            </span>
-            <p className="mt-1 text-xs text-[#5E5D59]">
-              Dedicated to a younger self, inspired by SendTheSong.
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/assets/aistudio/1_411f041c.png"
+              alt="Enj Archives logo"
+              className="h-9 w-9 shrink-0 rounded-lg border border-[#E6E4DF] bg-white object-contain"
+            />
+            <div>
+              <span className="font-editorial text-base font-semibold text-[#141413]">
+                LittleSongForYou
+              </span>
+              <p className="mt-0.5 text-xs text-[#5E5D59]">
+                Dedicated to a younger self, inspired by SendTheSong.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-[#5E5D59]">
