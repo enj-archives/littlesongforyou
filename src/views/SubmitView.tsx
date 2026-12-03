@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Link2, Loader2, Pause, Play, Search, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Link2, Loader2, Pause, Play, Search, X } from 'lucide-react';
 import { CardTone, Dedication, NavTab, SpotifyTrack } from '../types';
 import { extractSpotifyTrackId } from '../data/dedications';
 import { ArtworkImage } from '../components/ArtworkImage';
@@ -205,7 +205,80 @@ export function SubmitView({
     setSender('');
     setMessage('');
     setSelectedTrack(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (submittedEntry) {
+    const shareUrl = `${window.location.origin}/#song/${submittedEntry.id}`;
+    return (
+      <section className="mx-auto max-w-2xl px-4 py-14 sm:px-6 sm:py-20">
+        <div
+          role="status"
+          className="rounded-2xl border border-[#E6E4DF] bg-white p-8 text-center sm:p-10"
+        >
+          <CheckCircle2 className="mx-auto h-10 w-10 text-[#16A34A]" />
+
+          <h1 className="mt-4 font-editorial text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
+            Your message was successfully published.
+          </h1>
+          <p className="mt-2 text-sm text-[#5E5D59]">
+            It is now part of the archive for{' '}
+            <span className="font-medium text-[#141413]">{submittedEntry.recipient}</span>.
+            You can keep this link for yourself or revisit it anytime.
+          </p>
+
+          <div className="mt-6 flex items-center gap-2 rounded-lg border border-[#DCD9D0] bg-[#FAF9F7] px-3.5 py-2.5 text-left">
+            <span className="flex-1 truncate font-mono text-xs text-[#141413]">
+              {shareUrl}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopySubmittedLink(submittedEntry.id)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#DCD9D0] bg-white px-3 py-1.5 text-xs font-semibold text-[#141413] hover:bg-[#F3F1EC] cursor-pointer"
+            >
+              {copiedNewLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="rounded-lg border border-[#DCD9D0] bg-white px-5 py-2.5 text-xs font-semibold text-[#141413] hover:bg-[#F3F1EC] whitespace-nowrap cursor-pointer"
+            >
+              View History
+            </button>
+            <a
+              href={`/#song/${submittedEntry.id}`}
+              className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#172E6E] whitespace-nowrap cursor-pointer"
+            >
+              View Your Message
+            </a>
+          </div>
+
+          <div className="mt-6 border-t border-[#EEECE7] pt-5">
+            <button
+              type="button"
+              onClick={() => setSubmittedEntry(null)}
+              className="text-xs font-medium text-[#5E5D59] hover:text-[#141413] hover:underline cursor-pointer"
+            >
+              Send another personal message
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -221,46 +294,6 @@ export function SubmitView({
           previous senders.
         </p>
       </div>
-
-      {submittedEntry && (
-        <div
-          role="status"
-          className="mt-6 flex flex-col gap-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-5"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
-              <div>
-                <p className="text-sm font-semibold text-[#14532D]">
-                  Dedication for {submittedEntry.recipient} published.
-                </p>
-                <p className="mt-0.5 text-xs text-[#166534]">
-                  Share this unique link with them so they can open their personal message:
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => void handleCopySubmittedLink(submittedEntry.id)}
-                className="rounded-lg border border-[#86EFAC] bg-white px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#DCFCE7] whitespace-nowrap cursor-pointer"
-              >
-                {copiedNewLink ? 'Link Copied' : 'Copy Link'}
-              </button>
-              <a
-                href={`/#song/${submittedEntry.id}`}
-                className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap cursor-pointer"
-              >
-                Open Message Page
-              </a>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[#BBF7D0] bg-white px-3 py-2 font-mono text-xs text-[#14532D] break-all">
-            {`${window.location.origin}/#song/${submittedEntry.id}`}
-          </div>
-        </div>
-      )}
 
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
         {/* Left: Spotify Picker + Composer Form */}
@@ -527,16 +560,15 @@ export function SubmitView({
                 Your Message *
               </label>
               <span className="font-mono text-xs tabular-nums text-[#5E5D59]">
-                {message.length} / 280
+                {message.length.toLocaleString()} {message.length === 1 ? 'character' : 'characters'}
               </span>
             </div>
             <textarea
               id="message-input"
-              rows={4}
+              rows={5}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              maxLength={280}
-              placeholder="Write the memory, wish, or thank-you that belongs with this song..."
+              placeholder="Write the memory, letter, wish, or thank-you that belongs with this song..."
               className="mt-1.5 w-full rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#141413] placeholder:text-[#8A8882] focus:border-[#1E3A8A] focus:outline-none"
             />
           </div>
@@ -586,10 +618,6 @@ export function SubmitView({
             </p>
             <DedicationCard
               dedication={previewDedication}
-              isPlaying={false}
-              elapsedSec={0}
-              durationSec={30}
-              onTogglePlay={() => {}}
               onOpenDetail={() => {}}
             />
           </div>

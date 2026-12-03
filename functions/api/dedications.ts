@@ -108,6 +108,21 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   }
 }
 
+function asTrimmedString(val: unknown): string {
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+function asSafeHttpUrl(val: unknown): string {
+  const str = asTrimmedString(val);
+  if (!str) return '';
+  try {
+    const parsed = new URL(str);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? str : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const db = context.env.DB;
   if (!db) {
@@ -115,32 +130,24 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   }
 
   try {
-    const body = (await context.request.json()) as {
-      id?: string;
-      recipient?: string;
-      sender?: string;
-      message?: string;
-      spotifyTrackId?: string;
-      spotifyUrl?: string;
-      previewUrl?: string;
-      songTitle?: string;
-      artist?: string;
-      coverImage?: string;
-      tone?: string;
-      createdAtMs?: number;
-    };
+    const rawBody = await context.request.json();
+    const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Record<
+      string,
+      unknown
+    >;
 
-    const recipient = (body.recipient || '').trim().slice(0, 60);
-    const sender = (body.sender || 'Anonymous').trim().slice(0, 50) || 'Anonymous';
-    const message = (body.message || '').trim().slice(0, 280);
-    const spotifyTrackId = (body.spotifyTrackId || '').trim();
-    const spotifyUrl = (body.spotifyUrl || '').trim();
-    const previewUrl = (body.previewUrl || '').trim();
-    const songTitle = (body.songTitle || '').trim().slice(0, 120);
-    const artist = (body.artist || 'Spotify Artist').trim().slice(0, 120);
-    const coverImage = (body.coverImage || '').trim();
-    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(body.tone || '')
-      ? (body.tone as string)
+    const recipient = asTrimmedString(body.recipient).slice(0, 60);
+    const sender = asTrimmedString(body.sender).slice(0, 50) || 'Anonymous';
+    const message = asTrimmedString(body.message);
+    const spotifyTrackId = asTrimmedString(body.spotifyTrackId).slice(0, 64);
+    const spotifyUrl = asSafeHttpUrl(body.spotifyUrl);
+    const previewUrl = asSafeHttpUrl(body.previewUrl);
+    const songTitle = asTrimmedString(body.songTitle).slice(0, 120);
+    const artist = asTrimmedString(body.artist).slice(0, 120) || 'Spotify Artist';
+    const coverImage = asSafeHttpUrl(body.coverImage);
+    const rawTone = asTrimmedString(body.tone);
+    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(rawTone)
+      ? rawTone
       : 'ivory';
 
     if (!recipient || !message || !spotifyTrackId || !songTitle) {
@@ -150,7 +157,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       );
     }
 
-    const id = body.id?.trim() || `ded-${Date.now()}`;
+    const id = asTrimmedString(body.id).slice(0, 80) || `ded-${Date.now()}`;
     const createdAtMs = typeof body.createdAtMs === 'number' ? body.createdAtMs : Date.now();
 
     await db

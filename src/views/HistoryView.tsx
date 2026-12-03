@@ -4,10 +4,6 @@ import { DedicationCard } from '../components/DedicationCard';
 
 interface HistoryViewProps {
   dedications: Dedication[];
-  playingId: string | null;
-  elapsedSec: number;
-  durationSec: number;
-  onTogglePlay: (dedication: Dedication) => void;
   onOpenDetail: (dedication: Dedication) => void;
   onNavigate: (tab: NavTab) => void;
 }
@@ -16,10 +12,6 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function HistoryView({
   dedications,
-  playingId,
-  elapsedSec,
-  durationSec,
-  onTogglePlay,
   onOpenDetail,
   onNavigate,
 }: HistoryViewProps) {
@@ -97,10 +89,6 @@ export function HistoryView({
             <DedicationCard
               key={dedication.id}
               dedication={dedication}
-              isPlaying={playingId === dedication.id}
-              elapsedSec={playingId === dedication.id ? elapsedSec : 0}
-              durationSec={playingId === dedication.id ? durationSec : 30}
-              onTogglePlay={onTogglePlay}
               onOpenDetail={onOpenDetail}
             />
           ))}

@@ -1,15 +1,8 @@
-import { useState } from 'react';
-import { ExternalLink, Pause, Play, X } from 'lucide-react';
 import { CardTone, Dedication } from '../types';
-import { formatSeconds } from '../data/dedications';
 import { ArtworkImage } from './ArtworkImage';
 
 interface DedicationCardProps {
   dedication: Dedication;
-  isPlaying: boolean;
-  elapsedSec: number;
-  durationSec: number;
-  onTogglePlay: (dedication: Dedication) => void;
   onOpenDetail: (dedication: Dedication) => void;
 }
 
@@ -17,207 +10,138 @@ const TONE_STYLES: Record<
   CardTone,
   {
     surface: string;
+    footerBg: string;
     heading: string;
     body: string;
     muted: string;
     divider: string;
-    playBtn: string;
-    progressTrack: string;
-    progressFill: string;
+    spotifyColor: string;
   }
 > = {
   ivory: {
     surface: 'bg-white border-[#E6E4DF] hover:border-[#C9C5BC]',
+    footerBg: 'bg-[#FAF9F7]',
     heading: 'text-[#141413]',
-    body: 'text-[#2D2C2A]',
-    muted: 'text-[#5E5D59]',
+    body: 'text-[#1F1E1C]',
+    muted: 'text-[#6B6963]',
     divider: 'border-[#EEECE7]',
-    playBtn: 'bg-[#141413] text-white hover:bg-[#2B2B28]',
-    progressTrack: 'bg-[#EAE7E0]',
-    progressFill: 'bg-[#1E3A8A]',
+    spotifyColor: 'text-[#141413]',
   },
   mist: {
     surface: 'bg-[#F3F6FA] border-[#DCE3EE] hover:border-[#B9C7DB]',
+    footerBg: 'bg-[#EBF0F7]',
     heading: 'text-[#101828]',
-    body: 'text-[#263245]',
+    body: 'text-[#1F2A3B]',
     muted: 'text-[#526075]',
-    divider: 'border-[#E1E7F0]',
-    playBtn: 'bg-[#1E3A8A] text-white hover:bg-[#172E6E]',
-    progressTrack: 'bg-[#DDE5F0]',
-    progressFill: 'bg-[#1E3A8A]',
+    divider: 'border-[#DCE3EE]',
+    spotifyColor: 'text-[#101828]',
   },
   linen: {
     surface: 'bg-[#F6F3EC] border-[#E5DEC9] hover:border-[#C9BE9F]',
+    footerBg: 'bg-[#EFEAD9]',
     heading: 'text-[#1A1814]',
-    body: 'text-[#332F28]',
+    body: 'text-[#28241E]',
     muted: 'text-[#665F54]',
-    divider: 'border-[#E9E2D2]',
-    playBtn: 'bg-[#1A1814] text-[#FAF9F7] hover:bg-[#332F28]',
-    progressTrack: 'bg-[#E5DEC9]',
-    progressFill: 'bg-[#1A1814]',
+    divider: 'border-[#E5DEC9]',
+    spotifyColor: 'text-[#1A1814]',
   },
   obsidian: {
     surface: 'bg-[#171716] border-[#2C2C29] hover:border-[#44443F]',
+    footerBg: 'bg-[#111110]',
     heading: 'text-[#FAF9F7]',
-    body: 'text-[#DCDAD4]',
+    body: 'text-[#EAE8E3]',
     muted: 'text-[#9B9890]',
     divider: 'border-[#2A2A27]',
-    playBtn: 'bg-[#FAF9F7] text-[#141413] hover:bg-[#E5E3DD]',
-    progressTrack: 'bg-[#2B2B28]',
-    progressFill: 'bg-[#93C5FD]',
+    spotifyColor: 'text-[#FAF9F7]',
   },
 };
 
-export function DedicationCard({
-  dedication,
-  isPlaying,
-  elapsedSec,
-  durationSec,
-  onTogglePlay,
-  onOpenDetail,
-}: DedicationCardProps) {
-  const [fallbackEmbedOpen, setFallbackEmbedOpen] = useState(false);
+function SpotifyLogo({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.306a.748.748 0 0 1-1.03.249c-2.82-1.723-6.37-2.113-10.551-1.158a.749.749 0 1 1-.334-1.461c4.576-1.046 8.5-.596 11.666 1.34a.75.75 0 0 1 .249 1.03zm1.469-3.268a.937.937 0 0 1-1.288.308c-3.228-1.984-8.15-2.559-11.969-1.4a.937.937 0 1 1-.544-1.793c4.362-1.324 9.784-.682 13.493 1.597a.937.937 0 0 1 .308 1.288zm.126-3.403C15.228 8.338 8.842 8.126 5.146 9.248a1.124 1.124 0 1 1-.652-2.152c4.243-1.288 11.296-1.039 15.752 1.606a1.124 1.124 0 0 1-1.148 1.933z" />
+    </svg>
+  );
+}
+
+export function DedicationCard({ dedication, onOpenDetail }: DedicationCardProps) {
   const styles = TONE_STYLES[dedication.tone];
-
-  const hasMp3Preview = Boolean(dedication.previewUrl);
-  const effectiveDuration = durationSec > 0 ? durationSec : 30;
-  const progressPct = isPlaying
-    ? Math.min(100, (elapsedSec / effectiveDuration) * 100)
-    : 0;
-
-  const handlePlayClick = () => {
-    if (hasMp3Preview) {
-      onTogglePlay(dedication);
-    } else if (dedication.spotifyTrackId) {
-      setFallbackEmbedOpen(true);
-    }
-  };
 
   return (
     <article
-      className={`flex flex-col justify-between rounded-xl border p-6 transition-colors duration-150 ${styles.surface}`}
+      className={`flex flex-col justify-between overflow-hidden rounded-2xl border transition-colors duration-150 ${styles.surface}`}
     >
-      <div>
-        {/* Quiet 1-line unboxed metadata */}
-        <div className={`flex items-center justify-between gap-3 text-xs ${styles.muted}`}>
-          <div className="flex items-center gap-2 truncate">
-            <span>Spotify</span>
-            <span aria-hidden="true">·</span>
-            <span>{dedication.createdAtLabel}</span>
-          </div>
-          {dedication.spotifyUrl && (
-            <a
-              href={dedication.spotifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${dedication.songTitle} on Spotify`}
-              className={`inline-flex items-center gap-1 shrink-0 hover:underline ${styles.muted}`}
-            >
-              <span>Open</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
+      {/* Top Keepsake Note Zone */}
+      <button
+        type="button"
+        onClick={() => onOpenDetail(dedication)}
+        className="flex flex-1 flex-col justify-between p-6 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1E3A8A]"
+      >
+        <div className="flex w-full items-baseline justify-between gap-3">
+          <h3 className={`text-sm tracking-tight ${styles.muted}`}>
+            To:{' '}
+            <span className={`font-semibold ${styles.heading}`}>
+              {dedication.recipient}
+            </span>
+          </h3>
+          <span className={`text-xs shrink-0 ${styles.muted}`}>
+            {dedication.createdAtLabel}
+          </span>
         </div>
 
-        {/* Recipient & Dedication Message */}
+        <p
+          className={`my-7 font-handwriting text-[28px] leading-[1.25] line-clamp-4 break-words ${styles.body}`}
+        >
+          {dedication.message}
+        </p>
+
+        <div className={`text-xs ${styles.muted}`}>
+          <span>From {dedication.sender}</span>
+        </div>
+      </button>
+
+      {/* Bottom Tinted Song Footer Strip (Song Title, Artist, Spotify Logo) */}
+      <div
+        className={`flex items-center justify-between gap-3.5 border-t px-5 py-4 ${styles.divider} ${styles.footerBg}`}
+      >
         <button
           type="button"
           onClick={() => onOpenDetail(dedication)}
-          className="mt-3 block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A]"
+          className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
         >
-          <h3
-            className={`font-editorial text-xl font-semibold tracking-tight leading-snug ${styles.heading}`}
-          >
-            To: {dedication.recipient}
-          </h3>
-          <p className={`mt-2.5 font-handwriting text-[26px] leading-[1.2] line-clamp-3 ${styles.body}`}>
-            {dedication.message}
-          </p>
-        </button>
-      </div>
+          <ArtworkImage
+            src={dedication.coverImage}
+            alt={`${dedication.songTitle} cover artwork`}
+            className="h-11 w-11 shrink-0 rounded-md object-cover"
+          />
 
-      {/* Track Strip separated by hairline divider */}
-      <div className={`mt-6 border-t pt-4 ${styles.divider}`}>
-        {fallbackEmbedOpen && dedication.spotifyTrackId ? (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className={`truncate ${styles.muted}`}>
-                From {dedication.sender}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFallbackEmbedOpen(false)}
-                className={`inline-flex items-center gap-1 font-medium hover:underline cursor-pointer ${styles.muted}`}
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>Hide</span>
-              </button>
-            </div>
-            <iframe
-              title={`${dedication.songTitle} on Spotify`}
-              src={`https://open.spotify.com/embed/track/${dedication.spotifyTrackId}?utm_source=generator`}
-              width="100%"
-              height="80"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy"
-              className="rounded-lg border-0"
-            />
+          <div className="min-w-0 flex-1">
+            <p className={`truncate text-sm font-semibold ${styles.heading}`}>
+              {dedication.songTitle}
+            </p>
+            <p className={`truncate text-xs ${styles.muted}`}>{dedication.artist}</p>
           </div>
+        </button>
+
+        {dedication.spotifyUrl ? (
+          <a
+            href={dedication.spotifyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${dedication.songTitle} on Spotify`}
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-75 ${styles.spotifyColor}`}
+          >
+            <SpotifyLogo className="h-6 w-6" />
+          </a>
         ) : (
-          <>
-            <div className="flex items-center gap-3.5">
-              <ArtworkImage
-                src={dedication.coverImage}
-                alt={`${dedication.songTitle} cover artwork`}
-                className="h-12 w-12 shrink-0 rounded-lg object-cover"
-              />
-
-              <div className="min-w-0 flex-1">
-                <p className={`truncate text-sm font-semibold ${styles.heading}`}>
-                  {dedication.songTitle}
-                </p>
-                <p className={`truncate text-xs ${styles.muted}`}>
-                  {dedication.artist} · From {dedication.sender}
-                </p>
-              </div>
-
-              {(hasMp3Preview || dedication.spotifyTrackId) && (
-                <button
-                  type="button"
-                  onClick={handlePlayClick}
-                  aria-label={
-                    isPlaying
-                      ? `Pause ${dedication.songTitle}`
-                      : `Play ${dedication.songTitle}`
-                  }
-                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${styles.playBtn}`}
-                >
-                  {isPlaying ? (
-                    <Pause className="h-4 w-4" />
-                  ) : (
-                    <Play className="h-4 w-4 translate-x-[1px]" />
-                  )}
-                </button>
-              )}
-            </div>
-
-            {hasMp3Preview && (
-              <div className="mt-3 flex items-center gap-3">
-                <div
-                  className={`h-1 flex-1 overflow-hidden rounded-full ${styles.progressTrack}`}
-                >
-                  <div
-                    className={`h-full transition-all duration-200 ${styles.progressFill}`}
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <span className={`font-mono text-[11px] tabular-nums ${styles.muted}`}>
-                  {isPlaying ? formatSeconds(elapsedSec) : '00:00'} /{' '}
-                  {formatSeconds(effectiveDuration)}
-                </span>
-              </div>
-            )}
-          </>
+          <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center ${styles.spotifyColor}`}>
+            <SpotifyLogo className="h-6 w-6" />
+          </span>
         )}
       </div>
     </article>

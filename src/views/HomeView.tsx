@@ -8,10 +8,6 @@ import { DedicationCard } from '../components/DedicationCard';
 interface HomeViewProps {
   dedications: Dedication[];
   sharedSongsCount: number;
-  playingId: string | null;
-  elapsedSec: number;
-  durationSec: number;
-  onTogglePlay: (dedication: Dedication) => void;
   onOpenDetail: (dedication: Dedication) => void;
   onNavigate: (tab: NavTab) => void;
 }
@@ -19,10 +15,6 @@ interface HomeViewProps {
 export function HomeView({
   dedications,
   sharedSongsCount,
-  playingId,
-  elapsedSec,
-  durationSec,
-  onTogglePlay,
   onOpenDetail,
   onNavigate,
 }: HomeViewProps) {
@@ -48,12 +40,12 @@ export function HomeView({
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
-              <p className="font-handwriting text-2xl sm:text-[28px] leading-snug text-[#4A4945]">
+              <p className="text-xs font-medium tracking-wide text-[#5E5D59]">
                 Inspired by SendTheSong, Dedicated to a Younger Self
               </p>
-              <h1 className="mt-3 font-editorial text-4xl font-semibold tracking-tight text-[#141413] sm:text-5xl leading-[1.15] [text-wrap:balance]">
-                Send a song with{' '}
-                <span className="font-handwriting text-5xl sm:text-6xl font-normal text-[#1E3A8A]">
+              <h1 className="mt-4 font-editorial text-4xl font-semibold tracking-tight text-[#141413] sm:text-5xl leading-[1.1] [text-wrap:balance]">
+                Send a song with
+                <span className="mt-1 block font-handwriting text-5xl sm:text-6xl font-normal text-[#1E3A8A]">
                   the words you meant to say.
                 </span>
               </h1>
@@ -199,10 +191,6 @@ export function HomeView({
               <DedicationCard
                 key={dedication.id}
                 dedication={dedication}
-                isPlaying={playingId === dedication.id}
-                elapsedSec={playingId === dedication.id ? elapsedSec : 0}
-                durationSec={playingId === dedication.id ? durationSec : 30}
-                onTogglePlay={onTogglePlay}
                 onOpenDetail={onOpenDetail}
               />
             ))}

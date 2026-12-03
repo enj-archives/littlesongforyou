@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dedication, NavTab, SpotifyTrack } from './types';
 import {
   loadDedications,
@@ -54,20 +54,6 @@ export default function App() {
   const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
   const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playingId, setPlayingId] = useState<string | null>(null);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(30);
-
-  const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-    setPlayingId(null);
-    setElapsedSec(0);
-  }, []);
 
   const handleNavigate = useCallback((tab: NavTab) => {
     setRouteState({ tab, songId: null });
@@ -124,63 +110,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    const audio = new Audio();
-    audioRef.current = audio;
-
-    const onTimeUpdate = () => {
-      setElapsedSec(audio.currentTime || 0);
-    };
-    const onLoadedMetadata = () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        setDurationSec(audio.duration);
-      }
-    };
-    const onEnded = () => {
-      setPlayingId(null);
-      setElapsedSec(0);
-    };
-    const onError = () => {
-      setPlayingId(null);
-      setElapsedSec(0);
-    };
-
-    audio.addEventListener('timeupdate', onTimeUpdate);
-    audio.addEventListener('loadedmetadata', onLoadedMetadata);
-    audio.addEventListener('ended', onEnded);
-    audio.addEventListener('error', onError);
-
-    return () => {
-      audio.pause();
-      audio.removeEventListener('timeupdate', onTimeUpdate);
-      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
-      audio.removeEventListener('ended', onEnded);
-      audio.removeEventListener('error', onError);
-    };
-  }, []);
-
-  const handleTogglePlay = useCallback(
-    (dedication: Dedication) => {
-      const audio = audioRef.current;
-      if (!audio || !dedication.previewUrl) return;
-
-      if (playingId === dedication.id) {
-        stopAudio();
-        return;
-      }
-
-      audio.src = dedication.previewUrl;
-      audio.currentTime = 0;
-      setDurationSec(30);
-      setElapsedSec(0);
-      setPlayingId(dedication.id);
-      void audio.play().catch(() => {
-        setPlayingId(null);
-      });
-    },
-    [playingId, stopAudio]
-  );
-
   const handleAddDedication = useCallback(
     (newEntry: Dedication, track: SpotifyTrack) => {
       setDedications((prev) => {
@@ -207,11 +136,10 @@ export default function App() {
 
   const handleReuseSong = useCallback(
     (track: SpotifyTrack) => {
-      stopAudio();
       setPreselectedTrack(track);
       handleNavigate('submit');
     },
-    [handleNavigate, stopAudio]
+    [handleNavigate]
   );
 
   const singleDedication = useMemo(() => {
@@ -228,10 +156,6 @@ export default function App() {
           <HomeView
             dedications={dedications}
             sharedSongsCount={songCatalog.length}
-            playingId={playingId}
-            elapsedSec={elapsedSec}
-            durationSec={durationSec}
-            onTogglePlay={handleTogglePlay}
             onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
@@ -240,10 +164,6 @@ export default function App() {
         {routeState.tab === 'browse' && (
           <BrowseView
             dedications={dedications}
-            playingId={playingId}
-            elapsedSec={elapsedSec}
-            durationSec={durationSec}
-            onTogglePlay={handleTogglePlay}
             onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
@@ -262,10 +182,6 @@ export default function App() {
         {routeState.tab === 'history' && (
           <HistoryView
             dedications={dedications}
-            playingId={playingId}
-            elapsedSec={elapsedSec}
-            durationSec={durationSec}
-            onTogglePlay={handleTogglePlay}
             onOpenDetail={handleOpenDedicationPage}
             onNavigate={handleNavigate}
           />
@@ -276,14 +192,6 @@ export default function App() {
         {routeState.tab === 'song' && (
           <SingleDedicationView
             dedication={singleDedication}
-            isPlaying={singleDedication ? playingId === singleDedication.id : false}
-            elapsedSec={
-              singleDedication && playingId === singleDedication.id ? elapsedSec : 0
-            }
-            durationSec={
-              singleDedication && playingId === singleDedication.id ? durationSec : 30
-            }
-            onTogglePlay={handleTogglePlay}
             onReuseSong={handleReuseSong}
             onNavigate={handleNavigate}
           />

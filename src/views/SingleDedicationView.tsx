@@ -1,28 +1,16 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, Copy, Pause, Play, Repeat } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Repeat } from 'lucide-react';
 import { Dedication, NavTab, SpotifyTrack } from '../types';
-import {
-  formatPhilippineDateTime,
-  formatSeconds,
-  getDedicationShareUrl,
-} from '../data/dedications';
+import { formatPhilippineDateTime, getDedicationShareUrl } from '../data/dedications';
 
 interface SingleDedicationViewProps {
   dedication: Dedication | null;
-  isPlaying: boolean;
-  elapsedSec: number;
-  durationSec: number;
-  onTogglePlay: (dedication: Dedication) => void;
   onReuseSong: (track: SpotifyTrack) => void;
   onNavigate: (tab: NavTab) => void;
 }
 
 export function SingleDedicationView({
   dedication,
-  isPlaying,
-  elapsedSec,
-  durationSec,
-  onTogglePlay,
   onReuseSong,
   onNavigate,
 }: SingleDedicationViewProps) {
@@ -49,8 +37,6 @@ export function SingleDedicationView({
     );
   }
 
-  const hasMp3Preview = Boolean(dedication.previewUrl);
-  const effectiveDuration = durationSec > 0 ? durationSec : 30;
   const shareUrl = getDedicationShareUrl(dedication.id);
 
   const handleCopyLink = async () => {
@@ -64,7 +50,7 @@ export function SingleDedicationView({
   };
 
   return (
-    <section className="mx-auto max-w-xl px-4 py-8 sm:px-6 sm:py-12">
+    <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-6 flex items-center justify-between">
         <button
           type="button"
@@ -94,7 +80,7 @@ export function SingleDedicationView({
         </button>
       </div>
 
-      {/* SendTheSong-inspired Centered Letter Card */}
+      {/* Centered Letter Card */}
       <article className="rounded-2xl border border-[#E6E4DF] bg-white px-6 py-10 text-center sm:px-10 sm:py-12">
         <h1 className="font-sans text-2xl font-medium tracking-tight text-[#141413] sm:text-3xl">
           Hello,{' '}
@@ -120,31 +106,6 @@ export function SingleDedicationView({
               loading="lazy"
               className="rounded-xl border-0"
             />
-
-            {hasMp3Preview && (
-              <div className="mt-3 flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onTogglePlay(dedication)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD9D0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#141413] hover:bg-[#EFECE6] cursor-pointer"
-                >
-                  {isPlaying ? (
-                    <>
-                      <Pause className="h-3 w-3" />
-                      <span>
-                        Pause Audio ({formatSeconds(elapsedSec)} /{' '}
-                        {formatSeconds(effectiveDuration)})
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3 w-3" />
-                      <span>Play Direct Audio</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -154,7 +115,7 @@ export function SingleDedicationView({
             Also, here&rsquo;s the note attached with it:
           </p>
 
-          <p className="mx-auto mt-5 max-w-md font-handwriting text-3xl sm:text-[34px] leading-[1.3] text-[#2D2C2A] whitespace-pre-line">
+          <p className="mx-auto mt-5 max-w-2xl font-handwriting text-[26px] sm:text-[28px] leading-[1.35] text-[#2D2C2A] whitespace-pre-line break-words">
             {dedication.message}
           </p>
 

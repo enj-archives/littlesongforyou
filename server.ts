@@ -185,7 +185,19 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
+
+  const asTrimmedString = (val: unknown) => (typeof val === 'string' ? val.trim() : '');
+  const asSafeHttpUrl = (val: unknown) => {
+    const str = asTrimmedString(val);
+    if (!str) return '';
+    try {
+      const parsed = new URL(str);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? str : '';
+    } catch {
+      return '';
+    }
+  };
 
   app.get('/api/dedications', (_req, res) => {
     const store = readStore();
@@ -197,18 +209,22 @@ async function startServer() {
   });
 
   app.post('/api/dedications', (req, res) => {
-    const body = req.body as Partial<StoredDedication>;
-    const recipient = (body.recipient || '').trim().slice(0, 60);
-    const sender = (body.sender || 'Anonymous').trim().slice(0, 50) || 'Anonymous';
-    const message = (body.message || '').trim().slice(0, 280);
-    const spotifyTrackId = (body.spotifyTrackId || '').trim();
-    const spotifyUrl = (body.spotifyUrl || '').trim();
-    const previewUrl = (body.previewUrl || '').trim();
-    const songTitle = (body.songTitle || '').trim().slice(0, 120);
-    const artist = (body.artist || 'Spotify Artist').trim().slice(0, 120);
-    const coverImage = (body.coverImage || '').trim();
-    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(body.tone || '')
-      ? (body.tone as string)
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const recipient = asTrimmedString(body.recipient).slice(0, 60);
+    const sender = asTrimmedString(body.sender).slice(0, 50) || 'Anonymous';
+    const message = asTrimmedString(body.message);
+    const spotifyTrackId = asTrimmedString(body.spotifyTrackId).slice(0, 64);
+    const spotifyUrl = asSafeHttpUrl(body.spotifyUrl);
+    const previewUrl = asSafeHttpUrl(body.previewUrl);
+    const songTitle = asTrimmedString(body.songTitle).slice(0, 120);
+    const artist = asTrimmedString(body.artist).slice(0, 120) || 'Spotify Artist';
+    const coverImage = asSafeHttpUrl(body.coverImage);
+    const rawTone = asTrimmedString(body.tone);
+    const tone = ['ivory', 'mist', 'linen', 'obsidian'].includes(rawTone)
+      ? rawTone
       : 'ivory';
 
     if (!recipient || !message || !spotifyTrackId || !songTitle) {
@@ -218,7 +234,7 @@ async function startServer() {
 
     const store = readStore();
     const createdAtMs = typeof body.createdAtMs === 'number' ? body.createdAtMs : Date.now();
-    const id = body.id?.trim() || `ded-${createdAtMs}`;
+    const id = asTrimmedString(body.id).slice(0, 80) || `ded-${createdAtMs}`;
 
     const entry: StoredDedication = {
       id,
