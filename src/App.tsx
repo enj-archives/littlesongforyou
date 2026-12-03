@@ -54,6 +54,9 @@ export default function App() {
   const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
   const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>(
+    () => (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || ''
+  );
 
   const handleNavigate = useCallback((tab: NavTab) => {
     setRouteState({ tab, songId: null });
@@ -89,9 +92,14 @@ export default function App() {
             configured?: boolean;
             dedications?: Dedication[];
             songs?: SpotifyTrack[];
+            turnstileSiteKey?: string;
           } | null
         ) => {
-          if (!active || !data || !data.configured) return;
+          if (!active || !data) return;
+          if (typeof data.turnstileSiteKey === 'string' && data.turnstileSiteKey) {
+            setTurnstileSiteKey((prev) => prev || data.turnstileSiteKey || '');
+          }
+          if (!data.configured) return;
           if (Array.isArray(data.dedications)) {
             setDedications(data.dedications);
             saveDedications(data.dedications);
@@ -111,7 +119,30 @@ export default function App() {
   }, []);
 
   const handleAddDedication = useCallback(
-    (newEntry: Dedication, track: SpotifyTrack) => {
+    async (
+      newEntry: Dedication,
+      track: SpotifyTrack,
+      turnstileToken?: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/dedications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...newEntry, turnstileToken }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          return {
+            ok: false,
+            error: payload?.error || 'Could not publish dedication. Please retry.',
+          };
+        }
+      } catch {
+        // Offline/static fallback: continue saving locally
+      }
+
       setDedications((prev) => {
         const updated = [newEntry, ...prev];
         saveDedications(updated);
@@ -122,14 +153,7 @@ export default function App() {
         saveSongCatalog(updated);
         return updated;
       });
-
-      void fetch('/api/dedications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newEntry),
-      }).catch(() => {
-        // Already saved in localStorage
-      });
+      return { ok: true };
     },
     []
   );
@@ -173,6 +197,7 @@ export default function App() {
           <SubmitView
             songCatalog={songCatalog}
             preselectedTrack={preselectedTrack}
+            turnstileSiteKey={turnstileSiteKey}
             onClearPreselectedTrack={() => setPreselectedTrack(null)}
             onAddDedication={handleAddDedication}
             onNavigate={handleNavigate}

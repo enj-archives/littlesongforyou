@@ -12,6 +12,9 @@ interface PagesContext {
   request: Request;
   env: {
     DB?: D1Database;
+    TURNSTILE_SITE_KEY?: string;
+    VITE_TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
   };
 }
 
@@ -29,8 +32,18 @@ function formatRelativeTime(createdAtMs: number): string {
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const db = context.env.DB;
+  const turnstileSiteKey =
+    context.env.VITE_TURNSTILE_SITE_KEY || context.env.TURNSTILE_SITE_KEY || '';
+  const turnstileRequired = Boolean(context.env.TURNSTILE_SECRET_KEY);
+
   if (!db) {
-    return Response.json({ configured: false, dedications: [], songs: [] });
+    return Response.json({
+      configured: false,
+      dedications: [],
+      songs: [],
+      turnstileSiteKey,
+      turnstileRequired,
+    });
   }
 
   try {
@@ -99,7 +112,13 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       usedCount: row.used_count,
     }));
 
-    return Response.json({ configured: true, dedications, songs });
+    return Response.json({
+      configured: true,
+      dedications,
+      songs,
+      turnstileSiteKey,
+      turnstileRequired,
+    });
   } catch {
     return Response.json(
       { error: 'Unable to load dedications from database.' },
@@ -155,6 +174,41 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         { error: 'Recipient, message, and Spotify song are required.' },
         { status: 400 }
       );
+    }
+
+    const turnstileSecret = (context.env.TURNSTILE_SECRET_KEY || '').trim();
+    if (turnstileSecret) {
+      const turnstileToken = asTrimmedString(body.turnstileToken);
+      if (!turnstileToken) {
+        return Response.json(
+          { error: 'Please complete the Cloudflare verification check before publishing.' },
+          { status: 400 }
+        );
+      }
+
+      const verifyParams = new URLSearchParams();
+      verifyParams.set('secret', turnstileSecret);
+      verifyParams.set('response', turnstileToken);
+      const clientIp = context.request.headers.get('CF-Connecting-IP');
+      if (clientIp) {
+        verifyParams.set('remoteip', clientIp);
+      }
+
+      const verifyRes = await fetch(
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: verifyParams.toString(),
+        }
+      );
+      const verifyData = (await verifyRes.json()) as { success?: boolean };
+      if (!verifyRes.ok || !verifyData.success) {
+        return Response.json(
+          { error: 'Cloudflare verification failed. Please retry the check.' },
+          { status: 403 }
+        );
+      }
     }
 
     const id = asTrimmedString(body.id).slice(0, 80) || `ded-${Date.now()}`;

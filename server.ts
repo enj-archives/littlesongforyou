@@ -205,10 +205,19 @@ async function startServer() {
       ...item,
       createdAtLabel: formatRelativeTime(item.createdAtMs),
     }));
-    res.json({ configured: true, dedications, songs: store.songs });
+    const turnstileSiteKey =
+      process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '';
+    const turnstileRequired = Boolean(process.env.TURNSTILE_SECRET_KEY);
+    res.json({
+      configured: true,
+      dedications,
+      songs: store.songs,
+      turnstileSiteKey,
+      turnstileRequired,
+    });
   });
 
-  app.post('/api/dedications', (req, res) => {
+  app.post('/api/dedications', async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
       string,
       unknown
@@ -230,6 +239,41 @@ async function startServer() {
     if (!recipient || !message || !spotifyTrackId || !songTitle) {
       res.status(400).json({ error: 'Recipient, message, and Spotify song are required.' });
       return;
+    }
+
+    const turnstileSecret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
+    if (turnstileSecret) {
+      const turnstileToken = asTrimmedString(body.turnstileToken);
+      if (!turnstileToken) {
+        res.status(400).json({
+          error: 'Please complete the Cloudflare verification check before publishing.',
+        });
+        return;
+      }
+
+      try {
+        const verifyParams = new URLSearchParams();
+        verifyParams.set('secret', turnstileSecret);
+        verifyParams.set('response', turnstileToken);
+        const verifyRes = await fetch(
+          'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: verifyParams.toString(),
+          }
+        );
+        const verifyData = (await verifyRes.json()) as { success?: boolean };
+        if (!verifyRes.ok || !verifyData.success) {
+          res.status(403).json({
+            error: 'Cloudflare verification failed. Please retry the check.',
+          });
+          return;
+        }
+      } catch {
+        res.status(502).json({ error: 'Unable to verify Cloudflare security check.' });
+        return;
+      }
     }
 
     const store = readStore();

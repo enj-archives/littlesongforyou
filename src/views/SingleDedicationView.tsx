@@ -50,7 +50,7 @@ export function SingleDedicationView({
   };
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+    <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 sm:py-12">
       <div className="mb-6 flex items-center justify-between">
         <button
           type="button"
@@ -81,7 +81,7 @@ export function SingleDedicationView({
       </div>
 
       {/* Centered Letter Card */}
-      <article className="rounded-2xl border border-[#E6E4DF] bg-white px-6 py-10 text-center sm:px-10 sm:py-12">
+      <article className="w-full rounded-2xl border border-[#E6E4DF] bg-white px-5 py-9 text-center sm:px-10 sm:py-12 lg:px-16">
         <h1 className="font-sans text-2xl font-medium tracking-tight text-[#141413] sm:text-3xl">
           Hello,{' '}
           <span className="font-handwriting text-4xl sm:text-5xl font-normal text-[#141413]">
@@ -115,7 +115,7 @@ export function SingleDedicationView({
             Also, here&rsquo;s the note attached with it:
           </p>
 
-          <p className="mx-auto mt-5 max-w-2xl font-handwriting text-[26px] sm:text-[28px] leading-[1.35] text-[#2D2C2A] whitespace-pre-line break-words">
+          <p className="mx-auto mt-5 max-w-4xl font-handwriting text-[26px] sm:text-[28px] leading-[1.35] text-[#2D2C2A] whitespace-pre-line break-words">
             {dedication.message}
           </p>
 

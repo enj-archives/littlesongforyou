@@ -1,15 +1,21 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2, Copy, Link2, Loader2, Pause, Play, Search, X } from 'lucide-react';
 import { CardTone, Dedication, NavTab, SpotifyTrack } from '../types';
 import { extractSpotifyTrackId } from '../data/dedications';
 import { ArtworkImage } from '../components/ArtworkImage';
 import { DedicationCard } from '../components/DedicationCard';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 
 interface SubmitViewProps {
   songCatalog: SpotifyTrack[];
   preselectedTrack: SpotifyTrack | null;
+  turnstileSiteKey: string;
   onClearPreselectedTrack: () => void;
-  onAddDedication: (dedication: Dedication, track: SpotifyTrack) => void;
+  onAddDedication: (
+    dedication: Dedication,
+    track: SpotifyTrack,
+    turnstileToken?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   onNavigate: (tab: NavTab) => void;
 }
 
@@ -23,6 +29,7 @@ const TONE_OPTIONS: { id: CardTone; label: string }[] = [
 export function SubmitView({
   songCatalog,
   preselectedTrack,
+  turnstileSiteKey,
   onClearPreselectedTrack,
   onAddDedication,
   onNavigate,
@@ -40,12 +47,25 @@ export function SubmitView({
   const [sender, setSender] = useState('');
   const [tone, setTone] = useState<CardTone>('ivory');
   const [message, setMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const errorAnchorRef = useRef<HTMLDivElement>(null);
   const [submittedEntry, setSubmittedEntry] = useState<{
     id: string;
     recipient: string;
   } | null>(null);
   const [copiedNewLink, setCopiedNewLink] = useState(false);
+
+  const isPreviewOrDev =
+    typeof window !== 'undefined' &&
+    (import.meta.env.DEV ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.includes('run.app'));
+  const effectiveTurnstileKey =
+    turnstileSiteKey || (isPreviewOrDev ? '1x00000000000000000000AA' : '');
 
   const handleCopySubmittedLink = async (id: string) => {
     const shareUrl = `${window.location.origin}/#song/${id}`;
@@ -73,15 +93,20 @@ export function SubmitView({
     };
   }, [previewAudio]);
 
+  const sortedCatalog = useMemo(
+    () => [...songCatalog].sort((a, b) => (b.usedCount ?? 1) - (a.usedCount ?? 1)),
+    [songCatalog]
+  );
+
   const filteredCatalog = useMemo(() => {
     const q = catalogQuery.trim().toLowerCase();
-    if (!q) return songCatalog;
-    return songCatalog.filter(
+    if (!q) return sortedCatalog.slice(0, 5);
+    return sortedCatalog.filter(
       (track) =>
         track.title.toLowerCase().includes(q) ||
         track.artist.toLowerCase().includes(q)
     );
-  }, [songCatalog, catalogQuery]);
+  }, [sortedCatalog, catalogQuery]);
 
   const toggleSamplePreview = (url: string) => {
     if (!url) return;
@@ -165,14 +190,35 @@ export function SubmitView({
     createdAtMs: Date.now(),
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const showValidationError = (msg: string) => {
+    setErrorMsg(msg);
+    window.requestAnimationFrame(() => {
+      errorAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     if (!selectedTrack) {
-      setErrorMsg('Please load a Spotify track link or select a previously shared song.');
+      showValidationError('Please load a Spotify track link or select a previously shared song.');
       return;
     }
-    if (!recipient.trim() || !message.trim()) {
-      setErrorMsg('Please enter the recipient name and your dedication message.');
+    if (!recipient.trim() && !message.trim()) {
+      showValidationError('Please enter the recipient name and your dedication message.');
+      return;
+    }
+    if (!recipient.trim()) {
+      showValidationError('Please enter the recipient name (To) before publishing.');
+      return;
+    }
+    if (!message.trim()) {
+      showValidationError('Please write your personal message before publishing.');
+      return;
+    }
+    if (effectiveTurnstileKey && !turnstileToken) {
+      showValidationError('Please complete the Cloudflare verification check before publishing.');
       return;
     }
 
@@ -197,7 +243,17 @@ export function SubmitView({
       createdAtMs: Date.now(),
     };
 
-    onAddDedication(newEntry, selectedTrack);
+    setSubmitting(true);
+    const result = await onAddDedication(newEntry, selectedTrack, turnstileToken);
+    setSubmitting(false);
+
+    if (!result.ok) {
+      setTurnstileToken('');
+      setTurnstileReset((n) => n + 1);
+      showValidationError(result.error || 'Could not publish dedication. Please retry.');
+      return;
+    }
+
     setSubmittedEntry({ id: newEntry.id, recipient: newEntry.recipient });
     setCopiedNewLink(false);
     setErrorMsg('');
@@ -205,6 +261,8 @@ export function SubmitView({
     setSender('');
     setMessage('');
     setSelectedTrack(null);
+    setTurnstileToken('');
+    setTurnstileReset((n) => n + 1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -298,14 +356,17 @@ export function SubmitView({
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
         {/* Left: Spotify Picker + Composer Form */}
         <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-7">
-          {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#991B1B]"
-            >
-              {errorMsg}
-            </div>
-          )}
+          <div ref={errorAnchorRef} className="scroll-mt-24">
+            {errorMsg && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#991B1B]"
+              >
+                {errorMsg}
+              </div>
+            )}
+          </div>
 
           {/* Step 1: Pick a Spotify Song */}
           <div className="rounded-xl border border-[#E6E4DF] bg-white p-5 space-y-5">
@@ -415,10 +476,14 @@ export function SubmitView({
                       htmlFor="shared-catalog-search"
                       className="block text-xs font-medium text-[#5E5D59]"
                     >
-                      Or search Spotify songs already shared here
+                      {catalogQuery.trim()
+                        ? 'Matching shared Spotify songs'
+                        : 'Or pick from the Top 5 most used Spotify songs'}
                     </label>
                     <span className="font-mono text-[11px] tabular-nums text-[#5E5D59]">
-                      {songCatalog.length} saved
+                      {catalogQuery.trim()
+                        ? `${filteredCatalog.length} found`
+                        : `Top ${Math.min(5, songCatalog.length)} of ${songCatalog.length}`}
                     </span>
                   </div>
 
@@ -465,8 +530,10 @@ export function SubmitView({
                                   </p>
                                   <p className="truncate text-xs text-[#5E5D59]">
                                     {track.artist}
-                                    {track.usedCount && track.usedCount > 1
-                                      ? ` · Used ${track.usedCount} times`
+                                    {track.usedCount
+                                      ? ` · Used ${track.usedCount} ${
+                                          track.usedCount === 1 ? 'time' : 'times'
+                                        }`
                                       : ''}
                                   </p>
                                 </div>
@@ -600,12 +667,26 @@ export function SubmitView({
             keep notes general and public-friendly.
           </p>
 
+          {effectiveTurnstileKey && (
+            <div className="pt-1">
+              <TurnstileWidget
+                siteKey={effectiveTurnstileKey}
+                resetSignal={turnstileReset}
+                onVerify={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+            </div>
+          )}
+
           <div className="pt-1">
             <button
               type="submit"
-              className="w-full sm:w-auto rounded-lg bg-[#1E3A8A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#172E6E] transition-colors cursor-pointer"
+              disabled={submitting}
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#1E3A8A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#172E6E] disabled:opacity-60 transition-colors cursor-pointer"
             >
-              Publish Dedication
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{submitting ? 'Publishing...' : 'Publish Dedication'}</span>
             </button>
           </div>
         </form>

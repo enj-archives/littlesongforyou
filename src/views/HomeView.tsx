@@ -198,50 +198,53 @@ export function HomeView({
         )}
       </section>
 
-      {/* Editorial 3-Step Instructions */}
+      {/* Three Main Features */}
       <section className="border-t border-[#E6E4DF] bg-white">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
           <div className="max-w-2xl">
             <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
-              How It Works
+              Main Features
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-              No account required. Share a Spotify song and grow the reusable song
-              catalog together.
+              No account required. Three simple tools designed for dedicating songs and
+              sharing personal messages.
             </p>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
             <div className="border-t border-[#E6E4DF] pt-5">
-              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 01</span>
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Feature 01</span>
               <h3 className="mt-1 text-base font-semibold text-[#141413]">
-                Paste a Spotify Track Link
+                Dedicated Song &amp; Note Pages
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Copy any song link from Spotify. LittleSongForYou automatically reads the
-                song title, artist, album art, and audio track.
+                Pair any Spotify track link with a personal message of any length. Every
+                submission gets its own page with an interactive Spotify preview and
+                timestamp.
               </p>
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
-              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 02</span>
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Feature 02</span>
               <h3 className="mt-1 text-base font-semibold text-[#141413]">
-                Listen Without Logging In
+                Exact-Match Archive Search
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Visitors and recipients can press Play right on any message card to
-                hear the song immediately, even without a Spotify account.
+                Browse stays quiet until a visitor searches for an exact recipient,
+                named sender, song title, or artist and presses Enter, keeping messages
+                waiting for the right person.
               </p>
             </div>
 
             <div className="border-t border-[#E6E4DF] pt-5">
-              <span className="font-handwriting text-2xl text-[#1E3A8A]">Step 03</span>
+              <span className="font-handwriting text-2xl text-[#1E3A8A]">Feature 03</span>
               <h3 className="mt-1 text-base font-semibold text-[#141413]">
-                Search &amp; Reuse Shared Songs
+                Reusable Song Catalog &amp; 7-Day History
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5E5D59]">
-                Every Spotify song used in a personal message is saved to the searchable
-                song catalog so future senders can find it by name and dedicate it too.
+                Every linked Spotify track is saved into a searchable song library for
+                future senders to reuse, while History gathers all messages sent in the
+                past 7 days.
               </p>
             </div>
           </div>
