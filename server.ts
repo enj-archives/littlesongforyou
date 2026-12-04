@@ -370,39 +370,83 @@ async function startServer() {
     const safeBody = bodyText.trim().slice(0, 1500);
     const tasks: Array<Promise<unknown>> = [];
 
-    const webhookUrl = resolveWebhookUrl(process.env.NOTIFY_WEBHOOK_URL || '');
-    if (webhookUrl) {
+    const tgToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const tgChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
+    if (/^\d+:[A-Za-z0-9_-]+$/.test(tgToken) && /^-?\d+$/.test(tgChatId)) {
+      tasks.push(
+        fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: tgChatId,
+            text: `${safeTitle}\n\n${safeBody}`.slice(0, 3800),
+            disable_web_page_preview: true,
+          }),
+        })
+      );
+    }
+
+    const explicitDiscordUrl = resolveWebhookUrl(process.env.DISCORD_WEBHOOK_URL || '');
+    const genericWebhookUrl = resolveWebhookUrl(process.env.NOTIFY_WEBHOOK_URL || '');
+    const discordUrls = new Set<string>();
+    for (const candidate of [explicitDiscordUrl, genericWebhookUrl]) {
+      if (!candidate) continue;
       try {
-        const parsed = new URL(webhookUrl);
-        const isDiscord =
-          parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-        if (isDiscord) {
-          tasks.push(
-            fetch(webhookUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
-                allowed_mentions: { parse: [] },
-              }),
-            })
-          );
-        } else {
-          tasks.push(
-            fetch(webhookUrl, {
-              method: 'POST',
-              headers: {
-                Title: safeTitle,
-                Priority: priority,
-                'Content-Type': 'text/plain; charset=utf-8',
-              },
-              body: safeBody,
-            })
-          );
+        const parsed = new URL(candidate);
+        if (
+          parsed.hostname === 'discord.com' ||
+          parsed.hostname.endsWith('.discord.com') ||
+          parsed.hostname === 'discordapp.com' ||
+          parsed.hostname.endsWith('.discordapp.com')
+        ) {
+          discordUrls.add(candidate);
         }
       } catch {
-        // Ignore malformed webhook URL
+        // Ignore invalid URL
       }
+    }
+
+    for (const discordUrl of discordUrls) {
+      tasks.push(
+        fetch(discordUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'LittleSongForYouAlerts (https://littlesongforyou.pages.dev, 1.0)',
+          },
+          body: JSON.stringify({
+            username: 'LittleSongForYou',
+            allowed_mentions: { parse: [] },
+            embeds: [
+              {
+                title: safeTitle,
+                description: safeBody.slice(0, 1900),
+                color: priority === 'high' ? 0xdc2626 : 0x1e3a8a,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          }),
+        })
+      );
+    }
+
+    if (genericWebhookUrl && !discordUrls.has(genericWebhookUrl)) {
+      const ntfyHeaders: Record<string, string> = {
+        Title: safeTitle,
+        Priority: priority,
+        'Content-Type': 'text/plain; charset=utf-8',
+      };
+      const ntfyToken = sanitizeHeaderValue(process.env.NTFY_TOKEN || '', 200);
+      if (ntfyToken) {
+        ntfyHeaders.Authorization = `Bearer ${ntfyToken}`;
+      }
+      tasks.push(
+        fetch(genericWebhookUrl, {
+          method: 'POST',
+          headers: ntfyHeaders,
+          body: safeBody,
+        })
+      );
     }
 
     const resendKey = (process.env.RESEND_API_KEY || '').trim();

@@ -9,6 +9,10 @@ interface D1Database {
 
 interface NotifyEnv {
   NOTIFY_WEBHOOK_URL?: string;
+  NTFY_TOKEN?: string;
+  DISCORD_WEBHOOK_URL?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
   RESEND_API_KEY?: string;
   NOTIFY_EMAIL?: string;
   NOTIFY_FROM_EMAIL?: string;
@@ -63,53 +67,130 @@ function resolveWebhookUrl(rawValue: string): string | null {
   }
 }
 
+async function fetchWithTimeoutAndRetry(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 4500
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...init, signal: controller.signal });
+      clearTimeout(timer);
+      if (res.ok || (res.status < 500 && res.status !== 429)) {
+        return res;
+      }
+      lastError = res;
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+    }
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+  if (lastError instanceof Response) {
+    return lastError;
+  }
+  throw lastError instanceof Error ? lastError : new Error('Notification request failed');
+}
+
 async function sendAdminNotification(
   env: NotifyEnv,
   title: string,
   body: string,
   priority: 'default' | 'high' = 'default'
-): Promise<{ notifyConfigured: boolean; notified: boolean }> {
+): Promise<{ notifyConfigured: boolean; notified: boolean; status: string }> {
   const safeTitle = sanitizeHeaderValue(title, 120) || 'LittleSongForYou Alert';
   const safeBody = body.trim().slice(0, 1500);
   const tasks: Array<Promise<Response>> = [];
 
-  const webhookUrl = resolveWebhookUrl(env.NOTIFY_WEBHOOK_URL || '');
-  if (webhookUrl) {
+  // 1) Telegram Bot (immune to shared worker IP limits)
+  const tgToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
+  const tgChatId = (env.TELEGRAM_CHAT_ID || '').trim();
+  if (/^\d+:[A-Za-z0-9_-]+$/.test(tgToken) && /^-?\d+$/.test(tgChatId)) {
+    tasks.push(
+      fetchWithTimeoutAndRetry(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: tgChatId,
+          text: `${safeTitle}\n\n${safeBody}`.slice(0, 3800),
+          disable_web_page_preview: true,
+        }),
+      })
+    );
+  }
+
+  // 2) Discord Webhook (either DISCORD_WEBHOOK_URL or Discord URL in NOTIFY_WEBHOOK_URL)
+  const explicitDiscordUrl = resolveWebhookUrl(env.DISCORD_WEBHOOK_URL || '');
+  const genericWebhookUrl = resolveWebhookUrl(env.NOTIFY_WEBHOOK_URL || '');
+  const discordUrls = new Set<string>();
+
+  for (const candidate of [explicitDiscordUrl, genericWebhookUrl]) {
+    if (!candidate) continue;
     try {
-      const parsed = new URL(webhookUrl);
-      const isDiscord =
-        parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-      if (isDiscord) {
-        tasks.push(
-          fetch(webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
-              allowed_mentions: { parse: [] },
-            }),
-            signal: AbortSignal.timeout(4000),
-          })
-        );
-      } else {
-        tasks.push(
-          fetch(webhookUrl, {
-            method: 'POST',
-            headers: {
-              Title: safeTitle,
-              Priority: priority,
-              'Content-Type': 'text/plain; charset=utf-8',
-            },
-            body: safeBody,
-            signal: AbortSignal.timeout(4000),
-          })
-        );
+      const parsed = new URL(candidate);
+      if (
+        parsed.hostname === 'discord.com' ||
+        parsed.hostname.endsWith('.discord.com') ||
+        parsed.hostname === 'discordapp.com' ||
+        parsed.hostname.endsWith('.discordapp.com')
+      ) {
+        discordUrls.add(candidate);
       }
     } catch {
-      // Ignore malformed webhook URL
+      // Ignore invalid URL
     }
   }
 
+  for (const discordUrl of discordUrls) {
+    tasks.push(
+      fetchWithTimeoutAndRetry(discordUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'LittleSongForYouAlerts (https://littlesongforyou.pages.dev, 1.0)',
+        },
+        body: JSON.stringify({
+          username: 'LittleSongForYou',
+          allowed_mentions: { parse: [] },
+          embeds: [
+            {
+              title: safeTitle,
+              description: safeBody.slice(0, 1900),
+              color: priority === 'high' ? 0xdc2626 : 0x1e3a8a,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        }),
+      })
+    );
+  }
+
+  // 3) ntfy / generic HTTPS webhook (if NOTIFY_WEBHOOK_URL is not Discord)
+  if (genericWebhookUrl && !discordUrls.has(genericWebhookUrl)) {
+    const ntfyHeaders: Record<string, string> = {
+      Title: safeTitle,
+      Priority: priority,
+      'Content-Type': 'text/plain; charset=utf-8',
+    };
+    const ntfyToken = sanitizeHeaderValue(env.NTFY_TOKEN || '', 200);
+    if (ntfyToken) {
+      ntfyHeaders.Authorization = `Bearer ${ntfyToken}`;
+    }
+    tasks.push(
+      fetchWithTimeoutAndRetry(genericWebhookUrl, {
+        method: 'POST',
+        headers: ntfyHeaders,
+        body: safeBody,
+      })
+    );
+  }
+
+  // 4) Resend Email (immune to shared worker IP limits)
   const resendKey = (env.RESEND_API_KEY || '').trim();
   const notifyEmail = (env.NOTIFY_EMAIL || '').trim();
   if (resendKey && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notifyEmail)) {
@@ -117,7 +198,7 @@ async function sendAdminNotification(
       sanitizeHeaderValue(env.NOTIFY_FROM_EMAIL || '', 160) ||
       'LittleSongForYou <onboarding@resend.dev>';
     tasks.push(
-      fetch('https://api.resend.com/emails', {
+      fetchWithTimeoutAndRetry('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${resendKey}`,
@@ -129,23 +210,34 @@ async function sendAdminNotification(
           subject: safeTitle,
           text: safeBody,
         }),
-        signal: AbortSignal.timeout(4000),
       })
     );
   }
 
   if (tasks.length === 0) {
-    return { notifyConfigured: false, notified: false };
+    return { notifyConfigured: false, notified: false, status: 'not_configured' };
   }
 
   try {
     const results = await Promise.allSettled(tasks);
-    const notified = results.some(
-      (result) => result.status === 'fulfilled' && result.value.ok
-    );
-    return { notifyConfigured: true, notified };
+    let anyOk = false;
+    let sawRateLimit = false;
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        if (result.value.ok) {
+          anyOk = true;
+        } else if (result.value.status === 429) {
+          sawRateLimit = true;
+        }
+      }
+    }
+    return {
+      notifyConfigured: true,
+      notified: anyOk,
+      status: anyOk ? 'sent' : sawRateLimit ? 'rate_limited' : 'failed',
+    };
   } catch {
-    return { notifyConfigured: true, notified: false };
+    return { notifyConfigured: true, notified: false, status: 'failed' };
   }
 }
 
@@ -236,6 +328,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       id,
       notifyConfigured: notifyResult.notifyConfigured,
       notified: notifyResult.notified,
+      notifyStatus: notifyResult.status,
     });
   } catch {
     return Response.json({ error: 'Unable to save report.' }, { status: 500 });
