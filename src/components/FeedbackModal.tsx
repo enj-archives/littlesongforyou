@@ -42,11 +42,19 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
     };
 
     try {
-      await fetch('/api/feedback', {
+      const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (errData?.error) {
+          setError(errData.error);
+          setSubmitting(false);
+          return;
+        }
+      }
     } catch {
       // Ignore network errors and save locally
     }

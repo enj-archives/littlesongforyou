@@ -16,7 +16,6 @@ interface NotifyEnv {
 
 interface PagesContext {
   request: Request;
-  waitUntil?: (promise: Promise<unknown>) => void;
   env: NotifyEnv & {
     DB?: D1Database;
   };
@@ -27,7 +26,41 @@ function asTrimmedString(val: unknown): string {
 }
 
 function sanitizeHeaderValue(value: string, maxLen: number): string {
-  return value.replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+  return value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function resolveWebhookUrl(rawValue: string): string | null {
+  const trimmed = rawValue.trim();
+  if (!trimmed) return null;
+
+  if (!trimmed.includes('://')) {
+    if (trimmed.startsWith('ntfy.sh/')) {
+      const topic = trimmed.slice('ntfy.sh/'.length).trim();
+      if (/^[A-Za-z0-9_-]{1,64}$/.test(topic)) {
+        return `https://ntfy.sh/${topic}`;
+      }
+      return null;
+    }
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(trimmed)) {
+      return `https://ntfy.sh/${trimmed}`;
+    }
+    return null;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' && parsed.hostname === 'ntfy.sh') {
+      parsed.protocol = 'https:';
+      return parsed.toString();
+    }
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function sendAdminNotification(
@@ -35,42 +68,42 @@ async function sendAdminNotification(
   title: string,
   body: string,
   priority: 'default' | 'high' = 'default'
-): Promise<void> {
-  const safeTitle = sanitizeHeaderValue(title, 120);
+): Promise<{ notifyConfigured: boolean; notified: boolean }> {
+  const safeTitle = sanitizeHeaderValue(title, 120) || 'LittleSongForYou Alert';
   const safeBody = body.trim().slice(0, 1500);
-  const tasks: Array<Promise<unknown>> = [];
+  const tasks: Array<Promise<Response>> = [];
 
-  const webhookUrl = (env.NOTIFY_WEBHOOK_URL || '').trim();
+  const webhookUrl = resolveWebhookUrl(env.NOTIFY_WEBHOOK_URL || '');
   if (webhookUrl) {
     try {
       const parsed = new URL(webhookUrl);
-      if (parsed.protocol === 'https:') {
-        const isDiscord =
-          parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-        if (isDiscord) {
-          tasks.push(
-            fetch(webhookUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
-                allowed_mentions: { parse: [] },
-              }),
-            })
-          );
-        } else {
-          tasks.push(
-            fetch(webhookUrl, {
-              method: 'POST',
-              headers: {
-                Title: safeTitle,
-                Priority: priority,
-                'Content-Type': 'text/plain; charset=utf-8',
-              },
-              body: safeBody,
-            })
-          );
-        }
+      const isDiscord =
+        parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
+      if (isDiscord) {
+        tasks.push(
+          fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
+              allowed_mentions: { parse: [] },
+            }),
+            signal: AbortSignal.timeout(4000),
+          })
+        );
+      } else {
+        tasks.push(
+          fetch(webhookUrl, {
+            method: 'POST',
+            headers: {
+              Title: safeTitle,
+              Priority: priority,
+              'Content-Type': 'text/plain; charset=utf-8',
+            },
+            body: safeBody,
+            signal: AbortSignal.timeout(4000),
+          })
+        );
       }
     } catch {
       // Ignore malformed webhook URL
@@ -96,16 +129,23 @@ async function sendAdminNotification(
           subject: safeTitle,
           text: safeBody,
         }),
+        signal: AbortSignal.timeout(4000),
       })
     );
   }
 
-  if (tasks.length > 0) {
-    try {
-      await Promise.allSettled(tasks);
-    } catch {
-      // Notification failures should never block saving a report
-    }
+  if (tasks.length === 0) {
+    return { notifyConfigured: false, notified: false };
+  }
+
+  try {
+    const results = await Promise.allSettled(tasks);
+    const notified = results.some(
+      (result) => result.status === 'fulfilled' && result.value.ok
+    );
+    return { notifyConfigured: true, notified };
+  } catch {
+    return { notifyConfigured: true, notified: false };
   }
 }
 
@@ -166,26 +206,37 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
     await db
       .prepare(
+        `CREATE TABLE IF NOT EXISTS reports (
+           id TEXT PRIMARY KEY,
+           note_link TEXT NOT NULL,
+           reason TEXT NOT NULL DEFAULT '',
+           created_at_ms INTEGER NOT NULL
+         )`
+      )
+      .run();
+
+    await db
+      .prepare(
         `INSERT INTO reports (id, note_link, reason, created_at_ms)
          VALUES (?, ?, ?, ?)`
       )
       .bind(id, noteLink, reason, createdAtMs)
       .run();
 
-    const notifyPromise = sendAdminNotification(
+    const notifyResult = await sendAdminNotification(
       context.env,
       'New Submission Report - LittleSongForYou',
       `Report ID: ${id}\nNote Link: ${noteLink}\nReason: ${reason || '(No reason provided)'}`,
       'high'
     );
 
-    if (typeof context.waitUntil === 'function') {
-      context.waitUntil(notifyPromise);
-    } else {
-      await notifyPromise;
-    }
-
-    return Response.json({ configured: true, ok: true, id });
+    return Response.json({
+      configured: true,
+      ok: true,
+      id,
+      notifyConfigured: notifyResult.notifyConfigured,
+      notified: notifyResult.notified,
+    });
   } catch {
     return Response.json({ error: 'Unable to save report.' }, { status: 500 });
   }

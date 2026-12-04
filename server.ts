@@ -333,48 +333,72 @@ async function startServer() {
   });
 
   const sanitizeHeaderValue = (value: string, maxLen: number) =>
-    value.replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+    value
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/[^\x20-\x7E]/g, '')
+      .trim()
+      .slice(0, maxLen);
+
+  const resolveWebhookUrl = (rawValue: string): string | null => {
+    const trimmed = rawValue.trim();
+    if (!trimmed) return null;
+    if (!trimmed.includes('://')) {
+      if (trimmed.startsWith('ntfy.sh/')) {
+        const topic = trimmed.slice('ntfy.sh/'.length).trim();
+        return /^[A-Za-z0-9_-]{1,64}$/.test(topic) ? `https://ntfy.sh/${topic}` : null;
+      }
+      return /^[A-Za-z0-9_-]{1,64}$/.test(trimmed) ? `https://ntfy.sh/${trimmed}` : null;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' && parsed.hostname === 'ntfy.sh') {
+        parsed.protocol = 'https:';
+        return parsed.toString();
+      }
+      return parsed.protocol === 'https:' ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  };
 
   const sendAdminNotification = (
     title: string,
     bodyText: string,
     priority: 'default' | 'high' = 'default'
   ) => {
-    const safeTitle = sanitizeHeaderValue(title, 120);
+    const safeTitle = sanitizeHeaderValue(title, 120) || 'LittleSongForYou Alert';
     const safeBody = bodyText.trim().slice(0, 1500);
     const tasks: Array<Promise<unknown>> = [];
 
-    const webhookUrl = (process.env.NOTIFY_WEBHOOK_URL || '').trim();
+    const webhookUrl = resolveWebhookUrl(process.env.NOTIFY_WEBHOOK_URL || '');
     if (webhookUrl) {
       try {
         const parsed = new URL(webhookUrl);
-        if (parsed.protocol === 'https:') {
-          const isDiscord =
-            parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-          if (isDiscord) {
-            tasks.push(
-              fetch(webhookUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
-                  allowed_mentions: { parse: [] },
-                }),
-              })
-            );
-          } else {
-            tasks.push(
-              fetch(webhookUrl, {
-                method: 'POST',
-                headers: {
-                  Title: safeTitle,
-                  Priority: priority,
-                  'Content-Type': 'text/plain; charset=utf-8',
-                },
-                body: safeBody,
-              })
-            );
-          }
+        const isDiscord =
+          parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
+        if (isDiscord) {
+          tasks.push(
+            fetch(webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
+                allowed_mentions: { parse: [] },
+              }),
+            })
+          );
+        } else {
+          tasks.push(
+            fetch(webhookUrl, {
+              method: 'POST',
+              headers: {
+                Title: safeTitle,
+                Priority: priority,
+                'Content-Type': 'text/plain; charset=utf-8',
+              },
+              body: safeBody,
+            })
+          );
         }
       } catch {
         // Ignore malformed webhook URL
