@@ -31,3 +31,10 @@ CREATE TABLE IF NOT EXISTS feedback (
   note TEXT NOT NULL,
   created_at_ms INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS reports (
+  id TEXT PRIMARY KEY,
+  note_link TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at_ms INTEGER NOT NULL
+);

@@ -14,6 +14,7 @@ import {
 } from './data/dedications';
 import { Navbar } from './components/Navbar';
 import { FeedbackModal } from './components/FeedbackModal';
+import { ReportModal } from './components/ReportModal';
 import { HomeView } from './views/HomeView';
 import { BrowseView } from './views/BrowseView';
 import { SubmitView } from './views/SubmitView';
@@ -54,6 +55,7 @@ export default function App() {
   const [songCatalog, setSongCatalog] = useState<SpotifyTrack[]>(() => loadSongCatalog());
   const [preselectedTrack, setPreselectedTrack] = useState<SpotifyTrack | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string>(
     () => (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || ''
   );
@@ -259,6 +261,13 @@ export default function App() {
             </a>
             <button
               type="button"
+              onClick={() => setReportOpen(true)}
+              className="hover:text-[#141413] cursor-pointer"
+            >
+              Report a Submission
+            </button>
+            <button
+              type="button"
               onClick={() => setFeedbackOpen(true)}
               className="hover:text-[#141413] cursor-pointer"
             >
@@ -271,6 +280,16 @@ export default function App() {
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
+      />
+
+      <ReportModal
+        open={reportOpen}
+        defaultNoteLink={
+          routeState.tab === 'song' && routeState.songId && typeof window !== 'undefined'
+            ? `${window.location.origin}/#song/${routeState.songId}`
+            : ''
+        }
+        onClose={() => setReportOpen(false)}
       />
     </div>
   );

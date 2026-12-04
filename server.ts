@@ -37,10 +37,18 @@ interface StoredFeedback {
   createdAtMs: number;
 }
 
+interface StoredReport {
+  id: string;
+  noteLink: string;
+  reason: string;
+  createdAtMs: number;
+}
+
 interface LocalStore {
   dedications: StoredDedication[];
   songs: StoredSong[];
   feedback: StoredFeedback[];
+  reports: StoredReport[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -49,7 +57,7 @@ const DATA_FILE = path.join(DATA_DIR, 'store.json');
 function readStore(): LocalStore {
   try {
     if (!fs.existsSync(DATA_FILE)) {
-      return { dedications: [], songs: [], feedback: [] };
+      return { dedications: [], songs: [], feedback: [], reports: [] };
     }
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<LocalStore>;
@@ -57,9 +65,10 @@ function readStore(): LocalStore {
       dedications: Array.isArray(parsed.dedications) ? parsed.dedications : [],
       songs: Array.isArray(parsed.songs) ? parsed.songs : [],
       feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+      reports: Array.isArray(parsed.reports) ? parsed.reports : [],
     };
   } catch {
-    return { dedications: [], songs: [], feedback: [] };
+    return { dedications: [], songs: [], feedback: [], reports: [] };
   }
 }
 
@@ -337,6 +346,47 @@ async function startServer() {
     const store = readStore();
     const id = `fb-${Date.now()}`;
     store.feedback = [{ id, name, topic, note, createdAtMs: Date.now() }, ...store.feedback];
+    writeStore(store);
+    res.json({ configured: true, ok: true, id });
+  });
+
+  app.post('/api/reports', (req, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const noteLink = asTrimmedString(body.noteLink).slice(0, 300);
+    const reason = asTrimmedString(body.reason).slice(0, 1000);
+
+    if (!noteLink) {
+      res.status(400).json({ error: 'Please paste the link of the note you want to report.' });
+      return;
+    }
+
+    const lower = noteLink.toLowerCase();
+    const isRelativeNote =
+      noteLink.startsWith('#song/') ||
+      noteLink.startsWith('/#song/') ||
+      noteLink.startsWith('/song/') ||
+      noteLink.startsWith('ded-');
+    let isValid = isRelativeNote;
+    if (!isValid && !lower.startsWith('javascript:') && !lower.startsWith('data:')) {
+      try {
+        const parsed = new URL(noteLink);
+        isValid = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        isValid = false;
+      }
+    }
+
+    if (!isValid) {
+      res.status(400).json({ error: 'Please enter a valid note URL or message link.' });
+      return;
+    }
+
+    const store = readStore();
+    const id = `rep-${Date.now()}`;
+    store.reports = [{ id, noteLink, reason, createdAtMs: Date.now() }, ...store.reports];
     writeStore(store);
     res.json({ configured: true, ok: true, id });
   });
