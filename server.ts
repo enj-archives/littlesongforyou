@@ -332,11 +332,91 @@ async function startServer() {
     res.json({ configured: true, ok: true, id });
   });
 
+  const sanitizeHeaderValue = (value: string, maxLen: number) =>
+    value.replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+
+  const sendAdminNotification = (
+    title: string,
+    bodyText: string,
+    priority: 'default' | 'high' = 'default'
+  ) => {
+    const safeTitle = sanitizeHeaderValue(title, 120);
+    const safeBody = bodyText.trim().slice(0, 1500);
+    const tasks: Array<Promise<unknown>> = [];
+
+    const webhookUrl = (process.env.NOTIFY_WEBHOOK_URL || '').trim();
+    if (webhookUrl) {
+      try {
+        const parsed = new URL(webhookUrl);
+        if (parsed.protocol === 'https:') {
+          const isDiscord =
+            parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
+          if (isDiscord) {
+            tasks.push(
+              fetch(webhookUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  content: `**${safeTitle}**\n${safeBody}`.slice(0, 1900),
+                  allowed_mentions: { parse: [] },
+                }),
+              })
+            );
+          } else {
+            tasks.push(
+              fetch(webhookUrl, {
+                method: 'POST',
+                headers: {
+                  Title: safeTitle,
+                  Priority: priority,
+                  'Content-Type': 'text/plain; charset=utf-8',
+                },
+                body: safeBody,
+              })
+            );
+          }
+        }
+      } catch {
+        // Ignore malformed webhook URL
+      }
+    }
+
+    const resendKey = (process.env.RESEND_API_KEY || '').trim();
+    const notifyEmail = (process.env.NOTIFY_EMAIL || '').trim();
+    if (resendKey && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notifyEmail)) {
+      const fromEmail =
+        sanitizeHeaderValue(process.env.NOTIFY_FROM_EMAIL || '', 160) ||
+        'LittleSongForYou <onboarding@resend.dev>';
+      tasks.push(
+        fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [notifyEmail],
+            subject: safeTitle,
+            text: safeBody,
+          }),
+        })
+      );
+    }
+
+    if (tasks.length > 0) {
+      void Promise.allSettled(tasks);
+    }
+  };
+
   app.post('/api/feedback', (req, res) => {
-    const body = req.body as { name?: string; topic?: string; note?: string };
-    const name = (body.name || 'Visitor').trim().slice(0, 60) || 'Visitor';
-    const topic = (body.topic || 'Suggestion').trim().slice(0, 40) || 'Suggestion';
-    const note = (body.note || '').trim().slice(0, 500);
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const name = asTrimmedString(body.name).slice(0, 60) || 'Visitor';
+    const topic = asTrimmedString(body.topic).slice(0, 40) || 'Suggestion';
+    const note = asTrimmedString(body.note).slice(0, 500);
 
     if (!note) {
       res.status(400).json({ error: 'Feedback message is required.' });
@@ -347,6 +427,13 @@ async function startServer() {
     const id = `fb-${Date.now()}`;
     store.feedback = [{ id, name, topic, note, createdAtMs: Date.now() }, ...store.feedback];
     writeStore(store);
+
+    sendAdminNotification(
+      `New Feedback (${topic}) - LittleSongForYou`,
+      `From: ${name}\nTopic: ${topic}\nID: ${id}\n\nMessage:\n${note}`,
+      'default'
+    );
+
     res.json({ configured: true, ok: true, id });
   });
 
@@ -388,6 +475,13 @@ async function startServer() {
     const id = `rep-${Date.now()}`;
     store.reports = [{ id, noteLink, reason, createdAtMs: Date.now() }, ...store.reports];
     writeStore(store);
+
+    sendAdminNotification(
+      'New Submission Report - LittleSongForYou',
+      `Report ID: ${id}\nNote Link: ${noteLink}\nReason: ${reason || '(No reason provided)'}`,
+      'high'
+    );
+
     res.json({ configured: true, ok: true, id });
   });
 
