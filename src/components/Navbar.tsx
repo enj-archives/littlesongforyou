@@ -8,7 +8,6 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS: { id: NavTab; label: string }[] = [
-  { id: 'home', label: 'Home' },
   { id: 'browse', label: 'Browse' },
   { id: 'submit', label: 'Submit' },
   { id: 'history', label: 'History' },
@@ -25,10 +24,11 @@ export function Navbar({ activeTab, onNavigate }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E6E4DF] bg-[#FAF9F7]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Brand Logo + Wordmark */}
+        {/* Zone 1: Brand Logo + Wordmark (acts as Home link) */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
+          aria-label="LittleSongForYou Home"
           className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] cursor-pointer"
         >
           <img
@@ -41,7 +41,7 @@ export function Navbar({ activeTab, onNavigate }: NavbarProps) {
           </span>
         </button>
 
-        {/* Zone 2: 4 concise single-line nav links */}
+        {/* Zone 2: Concise single-line nav links */}
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
@@ -68,22 +68,14 @@ export function Navbar({ activeTab, onNavigate }: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: 1 Primary Action + Mobile Menu Toggle */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelect('submit')}
-            className="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#172E6E] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
-          >
-            Send a Song
-          </button>
-
+        {/* Mobile Menu Toggle */}
+        <div className="flex items-center shrink-0 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="inline-flex md:hidden items-center justify-center rounded-lg p-2 text-[#141413] hover:bg-[#EFECE6] transition-colors cursor-pointer min-h-[40px] min-w-[40px]"
+            className="inline-flex items-center justify-center rounded-lg p-2 text-[#141413] hover:bg-[#EFECE6] transition-colors cursor-pointer min-h-[40px] min-w-[40px]"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
